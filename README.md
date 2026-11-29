@@ -113,7 +113,7 @@ uv run python -m http.server 8765 -d web         # then open http://localhost:87
 │   ├── plot/         # Generate figures (wave, waterfall, f-k, wiggle, histogram)
 │   ├── utils/        # Other tools
 │   └── web/          # Web viewer data export (geometry, MiniSEED -> site files, cache, arrival picks)
-├── web/              # Web viewer (index.html, app.js, style.css); data in web/data/<day>/ (not in git)
+├── web/              # Web viewer (index.html, style.css, js/ modules); data in web/data/<day>/ (not in git)
 ├── config.toml       # Event times, fiber segments and task parameters
 ├── tests/
 ├── data.py           # Processing tasks
