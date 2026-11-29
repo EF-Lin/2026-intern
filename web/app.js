@@ -1027,13 +1027,12 @@ function evUI(e) {
 }
 $("ev-span").onchange = (e) => { EV.span = +e.target.value; S.dirty = true; };
 $("ev-rows").onchange = (e) => { EV.rows = e.target.value; EV.Lkey = ""; S.dirty = true; };
-// "amplitude" (event bar) and "signed clip" (color panel) are the same setting, kept in sync
+// "signed clip" (color panel): one setting for both the 3D colors and the event waterfall
 function setNorm(v) {
-  EV.norm = v; $("ev-norm").value = v;
+  EV.norm = v;
   document.querySelectorAll("input[name=evnorm]").forEach((r) => r.checked = r.value === v);
   drawColorbar(); S.dirty = true;
 }
-$("ev-norm").onchange = (e) => setNorm(e.target.value);
 document.querySelectorAll("input[name=evnorm]").forEach((r) => r.onchange = () => setNorm(r.value));
 $("ev-all").onclick = () => setAllSections(true);
 $("ev-none").onclick = () => setAllSections(false);
