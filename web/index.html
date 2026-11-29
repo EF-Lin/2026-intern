@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MiDAS Fiber Viewer</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -39,15 +39,6 @@
       <canvas id="colorbar" height="18"></canvas>
       <div class="cb-ticks"><span id="cb-lo"></span><span id="cb-mid"></span><span id="cb-hi"></span></div>
       <div id="cb-title"></div>
-      <div class="row">event color
-        <label><input type="radio" name="evmode" value="envelope" checked> envelope</label>
-        <label><input type="radio" name="evmode" value="signed"> signed</label>
-      </div>
-      <div class="row" id="norm-row">signed clip
-        <label><input type="radio" name="evnorm" value="clip" checked> all stations</label>
-        <label><input type="radio" name="evnorm" value="section"> per section</label>
-      </div>
-      <div class="row" id="arr-row" hidden><label><input type="checkbox" id="arr-toggle"> arrival times</label></div>
       <div id="arr-text"></div>
     </fieldset>
 
@@ -60,17 +51,23 @@
 
     <fieldset>
       <legend>settings</legend>
-      <div class="row">RMS scale
-        <label><input type="radio" name="norm" value="rel" checked> relative</label>
-        <label><input type="radio" name="norm" value="abs"> absolute</label>
+      <div class="set">
+        <div class="set-h">day view (RMS) scale</div>
+        <div class="opt"><label><input type="radio" name="norm" value="rel" checked> relative</label> <label><input type="radio" name="norm" value="abs"> absolute</label></div>
       </div>
-      <div class="row">envelope scale
-        <label><input type="radio" name="envscale" value="snr" checked> SNR (dB)</label>
-        <label><input type="radio" name="envscale" value="counts"> counts</label>
+      <div class="set">
+        <div class="set-h">event color</div>
+        <div class="opt"><label><input type="radio" name="evmode" value="envelope" checked> envelope</label></div>
+        <div class="opt sub scale" id="env-scale">scale <label><input type="radio" name="envscale" value="snr" checked> SNR (dB)</label> <label><input type="radio" name="envscale" value="counts"> counts</label></div>
+        <div class="opt"><label><input type="radio" name="evmode" value="signed"> signed</label></div>
+        <div class="opt sub scale" id="sig-scale">scale <label><input type="radio" name="evnorm" value="all" checked> all stations</label> <label><input type="radio" name="evnorm" value="section"> per section</label></div>
+        <div class="opt" title="Both event colors: the top of the color range is divided by the gain">gain <input id="gain" type="range" min="0.2" max="5" step="0.1" value="1"> <span id="gain-v">×1.0</span></div>
+        <div class="opt" id="arr-row"><label><input type="checkbox" id="arr-toggle"> arrival times</label></div>
       </div>
-      <div class="row">event clip <input id="gain" type="range" min="0.2" max="5" step="0.1" value="1"> <span id="gain-v">×1.0</span></div>
+      <div class="set">
       <div class="row">colormap <select id="cmap"><option value="seismic">seismic</option><option value="gray">gray</option></select></div>
       <div class="row">base map <select id="basemap"><option value="none">none</option><option disabled>satellite (later)</option><option disabled>OSM (later)</option></select></div>
+      </div>
     </fieldset>
   </aside>
 </main>
@@ -101,6 +98,6 @@
   <div id="wf-title"></div>
 </footer>
 
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=2"></script>
 </body>
 </html>

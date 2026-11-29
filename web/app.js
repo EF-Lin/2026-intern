@@ -81,7 +81,7 @@ function eventValue(e, s, t) { // counts (or ε/s), null if not loaded
 // env = sqrt(centred moving mean of x² over S.smooth seconds), in counts. Computed only for the event under the
 // cursor (Float32, n × n_st ≈ 40 MB for a 600 s window of 336 stations) in one O(n) pass, instead of shipping a
 // second file per event. Color scale either in counts (median .. 99.9th pct of all stations) or, per station, as
-// SNR in dB = 20·log10(env / its pre-event noise) over SNR_DB (÷ clip on the top), so loud surface stations and
+// SNR in dB = 20·log10(env / its pre-event noise) over SNR_DB (top ÷ gain), so loud surface stations and
 // quiet borehole stations light up alike (a linear scale is set by the strong borehole arrivals and leaves the
 // surface white).
 const NOISE_S = 200, SNR_DB = [6, 26];
@@ -476,7 +476,7 @@ function drawColorbar() {
     g.fillStyle = `rgb(${c.map((v) => Math.round(v * 255))})`; g.fillRect(x, 0, 1, cv.height);
   }
   const band = S.meta ? `${S.meta.filter.frequency[0]}–${S.meta.filter.frequency[1]} Hz bandpass` : "";
-  $("arr-row").hidden = !(e && e.arrivals);
+  syncControls(e);
   renderArrivals($("arr-text"), e);
   if (arr) {
     const mx = arrivalMax(e);
@@ -491,22 +491,22 @@ function drawColorbar() {
     const trail = S.trail ? [[`trail: peak of the last ${S.trail} s, fading linearly to 0`]] : [];
     renderList($("cb-title"), snr ? "Envelope SNR (dB)" : `Envelope of filtered amplitude (${S.unit})`, snr
       ? [[`SNR = 20·log10(envelope / station noise)`], env, [`station noise: median envelope from the window start to the origin (${Math.min(NOISE_S, e.origin - e.t0).toFixed(0)} s)`],
-         [`color range: ${SNR_DB[0]}–${SNR_DB[1]} dB, top ÷ ${S.gain}`], ...trail]
-      : [env, [`color range: median envelope of this event window to its 99.9th percentile ÷ ${S.gain}`], ...trail]);
+         [`envelope scale (SNR): ${SNR_DB[0]}–${SNR_DB[1]} dB, top ÷ gain ${S.gain}`], ...trail]
+      : [env, [`envelope scale (counts): median envelope of this event window to its 99.9th percentile ÷ gain ${S.gain}`], ...trail]);
     $("mode-line").textContent = `MODE: event envelope E${e.i + 1}`;
   } else if (e) {
     const v = e.vmax * S.k / S.gain, win = e.clip_window ? `${e.clip_window[0]} to +${e.clip_window[1]} s after the origin` : "the whole window";
     if (EV.norm === "section") {
-      $("cb-lo").textContent = "−clip"; $("cb-mid").textContent = "0"; $("cb-hi").textContent = "+clip";
+      $("cb-lo").textContent = "−scale"; $("cb-mid").textContent = "0"; $("cb-hi").textContent = "+scale";
       sectionClip(e, 0); // fills e._secClip
       const fmtC = (c) => `${(c * S.k / S.gain).toPrecision(3)} ${S.unit}`;
       renderList($("cb-title"), `Filtered amplitude, ${band}, ${e.fs} Hz samples, per section`, [
-        [`clip = each fiber section's own 99th pct of |amplitude| from ${win}, ÷ ${S.gain}`, Object.entries(e._secClip).map(([n, c]) => `${n}: ${fmtC(c)}`)],
+        [`signed scale (per section) = each fiber section's own 99th pct of |amplitude| from ${win}, ÷ gain ${S.gain}`, Object.entries(e._secClip).map(([n, c]) => `${n}: ${fmtC(c)}`)],
         [`colors compare amplitudes only within a section`],
       ]);
     } else {
       $("cb-lo").textContent = (-v).toPrecision(3); $("cb-mid").textContent = "0"; $("cb-hi").textContent = v.toPrecision(3);
-      $("cb-title").textContent = `Filtered amplitude (${S.unit}), ${band}, ${e.fs} Hz samples. Clip = 99th pct of |amplitude| of all stations from ${win} ÷ ${S.gain}`;
+      $("cb-title").textContent = `Filtered amplitude (${S.unit}), ${band}, ${e.fs} Hz samples. Signed scale (all stations) = 99th pct of |amplitude| of all stations from ${win}, ÷ gain ${S.gain}`;
     }
     $("mode-line").textContent = `MODE: event waveform E${e.i + 1}`;
   } else {
@@ -733,7 +733,7 @@ dragTime($("timeline"));
 // ---------- event zoom waterfall (replaces the day waterfall while the cursor is inside an event window) ----------
 // Rows are either stations in fiber order, or one panel per fiber section with y = distance along the section (m).
 // In section mode every panel shares one m/px scale, so equal slopes mean equal apparent velocities.
-const EV = { span: 3, rows: "sections", norm: "clip", L: null, Lkey: "", anchor: null, dragEv: false, hide: new Set() }; // hide: section names unticked
+const EV = { span: 3, rows: "sections", norm: "all", L: null, Lkey: "", anchor: null, dragEv: false, hide: new Set() }; // hide: section names unticked
 const EV_TOP = 4, EV_BOT = 30; // css px above / below the image (bottom: time axis)
 let SECS = []; // fiber sections that carry stations: {name, idx (station ids sorted by dist), len, hole, lo, hi}
 
@@ -866,7 +866,7 @@ function evLUT() { // 256 colors over n in [-1, 1]
   lutFor = S.cmap; return LUT;
 }
 
-// "per section" clip: like the event clip (99th pct of |amplitude| over the clip window after the origin), but computed
+// "per section" signed scale: like the all-station scale (99th pct of |amplitude| over the window after the origin, `clip_window`), but computed
 // separately for each fiber section / leg, so quiet sections (the holes) use their own scale. Precomputed in meta.json
 // (events[k].section_clip); older exports without it are computed here once per event.
 function sectionClip(e, s) {
@@ -887,7 +887,7 @@ function sectionClip(e, s) {
   }
   return e._secClip[S.meta.stations[s].section] || e.vmax;
 }
-// clip used by the signed colors (3D stations and the event waterfall): one setting for both
+// signed scale used by the signed colors (3D stations and the event waterfall): one setting for both
 const signedClip = (e, s) => (EV.norm === "section" ? sectionClip(e, s) : e.vmax);
 
 function drawEventView(e) {
@@ -983,8 +983,8 @@ function evUI(e) {
       ? "Rows: one panel per fiber section; y = distance along the section (m) from its first channel (back legs flipped onto their forth leg; holes: depth). Every panel uses the same m/px, so equal slope = equal apparent velocity."
       : "Rows: stations in fiber order (as in the day view).";
     $("wf-title").textContent = `Event E${e.i + 1} zoom: filtered amplitude (${S.unit}), ${S.meta.filter.frequency.join("–")} Hz, ${e.fs} Hz samples, ±${EV.span} s around the cursor (vertical line), color = ${{
-      clip: "colorbar above (one clip for all stations)",
-      section: "seismic, each fiber section / leg clipped at its own 99th pct of |amplitude| in the clip window after the origin (compare amplitudes only within a section)",
+      all: "colorbar above (signed scale: one for all stations)",
+      section: "seismic, signed scale per section: each fiber section / leg scaled to its own 99th pct of |amplitude| in the window after the origin (compare amplitudes only within a section)",
     }[EV.norm]}. ${rows} Click or drag: move the crosshair (time + station); the window stays put until you play or leave it. ←/→ = ∓0.1 s.`;
   } else $("wf-title").textContent = `2D waterfall: stations in fiber order (rows) × time (UTC+8). Per-minute max of the 1 s RMS, same color scale as above. Click or drag to move the crosshair (time + station). Inside an event window (gray on the timeline) this becomes the event zoom view.`;
 }
@@ -1027,7 +1027,7 @@ function evUI(e) {
 }
 $("ev-span").onchange = (e) => { EV.span = +e.target.value; S.dirty = true; };
 $("ev-rows").onchange = (e) => { EV.rows = e.target.value; EV.Lkey = ""; S.dirty = true; };
-// "signed clip" (color panel): one setting for both the 3D colors and the event waterfall
+// "signed" scale (settings): one setting for both the 3D colors and the event waterfall
 function setNorm(v) {
   EV.norm = v;
   document.querySelectorAll("input[name=evnorm]").forEach((r) => r.checked = r.value === v);
@@ -1042,6 +1042,14 @@ $("wf-h").onchange = (e) => { document.documentElement.style.setProperty("--wf-h
 $("play").onclick = () => { S.playing = !S.playing; $("play").textContent = S.playing ? "pause" : "play"; $("play").classList.toggle("on", S.playing); };
 $("speed").onchange = (e) => S.speed = +e.target.value;
 document.querySelectorAll("input[name=evmode]").forEach((r) => r.onchange = () => { S.evmode = r.value; drawColorbar(); S.dirty = true; });
+// settings panel: grey out the scale of the event color not in use, and "arrival times" when the shown event has none
+function syncControls(e) {
+  $("env-scale").classList.toggle("off", S.evmode !== "envelope");
+  $("sig-scale").classList.toggle("off", S.evmode !== "signed");
+  const has = !!(e && e.arrivals);
+  $("arr-toggle").disabled = !has; $("arr-row").classList.toggle("off", !has);
+  $("arr-row").title = has ? "" : "Only inside an event window that has picks";
+}
 document.querySelectorAll("input[name=envscale]").forEach((r) => r.onchange = () => { S.envscale = r.value; drawColorbar(); S.dirty = true; });
 document.querySelectorAll("[data-step]").forEach((b) => b.onclick = () => setT(S.t + +b.dataset.step));
 // event navigation. An event's "start" = 20 s before its origin time (where both buttons land).
