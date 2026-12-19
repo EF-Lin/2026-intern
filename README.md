@@ -24,22 +24,26 @@ uv sync
 All parameters (data folder, event times, fiber segments, per-task settings) live in `config.toml`.
 
 ```bash
-uv run python data.py            # run the task selected in data.py's __main__ (draw / mini_2_h5 / pn / fk / compareAB / updown)
-uv run python plot_lags_hist.py  # histogram of lags_AB from image/data.csv
-uv run python plot_vap_hist.py   # histogram of v_ap from image/data.csv
+uv run midas --help              # list the tasks and options
+uv run midas fk                  # run one task (draw / mini_2_h5 / pn / fk / compareAB / updown / hist_lags / hist_vap / web_day / web_demo)
+uv run midas compareAB hist_lags # several tasks, in order
+uv run midas fk --folder data/20260728   # another day: the YYYYMMDD folder name gives the date
 ```
 
 Library usage:
 ```python
+from midas.analysis import Water
 from midas.door import Search, load_mini, transfer
-from midas.plot import Fall, Finger, Water
+from midas.plot import Fall, Finger
 
-se = Search(folder="data_100Hz")
+se = Search(folder="data/20260708")  # the YYYYMMDD folder name gives the day (or pass date="2026-07-08")
 fi = Finger(load_mini(se.find(1559))).process()
 fi.set_time_range("2026-07-08T15:47:32").focus_save()
 
-pa, stations = transfer(load_mini(se.multi_find(1578, 6)), start=20)
-wa = Water(pa).cut(("2026-07-08T15:47:32", 10)).process()
+# event window: read ±10 s plus 30 s padding, filter, then cut back to ±10 s (filter edges fall outside)
+t = "2026-07-08T15:47:32"
+pa, stations = transfer(load_mini(se.multi_find(1578, 6), (t, 10), pad=30), start=20)
+wa = Water(pa).process().cut((t, 10))
 Fall(wa.pa).set_plot(yname="distance").waterfall_save()
 ```
 
@@ -69,18 +73,19 @@ Wiggle([raw, up, down]).set_plot(color=["black", "red", "blue"], every=4).wiggle
 ```
 - Down-going = moving towards larger depth; the direction comes from the depth coordinate, so the upward leg of a U-shaped fiber also works.
 - `v_taper` (default 10000 m/s) smooths the up / down boundary at k = 0, and `taper` smooths the edges of the `v_min` / `v_max` wedges, which reduces ringing. Without `v_min` / `v_max`, `up + down` equals the input.
-- `data.py`'s `updown()` runs this for every event; settings (segment, `label` for titles, masks, wiggle window / gain) are under `[updown]` and `[updown.wiggle]` in `config.toml`.
+- `uv run midas updown` runs this for every event; settings (segment, `label` for titles, masks, wiggle window / gain) are under `[updown]` and `[updown.wiggle]` in `config.toml`.
 
 Read directly from the MiDAS archive on the server (one folder per channel):
 ```python
 from midas.door import ARCHIVE_FILENAME
 se = Search(folder="/ceph/midas/seiscomp/var/lib/archive", filename=ARCHIVE_FILENAME, year=2026, julday=189)
 ```
-or set `folder` / `filename` / `year` / `julday` under `[search]` in `config.toml`.
+or set `folder`, `filename` and `date = 2026-07-08` under `[search]` in `config.toml` (the archive folder name carries no date).
 
-Run tests:
+Run tests and lint:
 ```bash
 uv run pytest
+uv run ruff check .
 ```
 
 PhaseNet-DAS (`midas.analysis.Phase`) additionally requires `DAS_ML`, which is not on PyPI.
@@ -92,23 +97,25 @@ cross the fiber. The website never reads MiniSEED: `web_day` first converts the 
 MiniSEED → about 86 MB).
 
 ```bash
-uv run python -c "import data; data.web_day()"   # MiniSEED day -> web/data/<day>/ (settings: [web] in config.toml)
+uv run midas web_day   # MiniSEED day -> web/data/<YYYYMMDD>/ (settings: [web] in config.toml)
 uv run python -m http.server 8765 -d web         # then open http://localhost:8765/?day=20260708
 ```
 - Filter: 1–20 Hz bandpass (same as the waterfall plots), then 1 s RMS for the whole day and 50 Hz waveforms (int16) for ±15 s around each event (`[web] events` + `events_csv`, e.g. `asset/20260708/ups.csv`).
 - Times are shown in Taiwan time (UTC+8); amplitudes are in counts.
 - Event views: envelope (SNR vs each station's noise) or signed amplitude, each with its own scale (SNR / counts; all stations / per fiber section) in the settings panel; a zoom waterfall with a choice of sections; first-arrival picks with a plane-wave fit (back-azimuth, apparent velocity) computed on the 100 Hz data. The direction estimate is not reliable yet (pick errors and channel positions).
-- The main shock (`main_shock` in `[web]`) is marked orange.
+- The main shock (`[events] main`; the nearest event within ±5 s) is marked orange.
 - Save the 3D view as a PNG (save PNG button, with colorbar, units, UTC+8 time and event).
 - The slow part (reading + filtering every channel) is cached in `web/cache/<day>/` (about 250 MB): the first run takes about 5 minutes, later runs about 10 s, and adding one event about 25 s.
 - The fiber route and channel positions come from `asset/fiber_geometry.csv` (built from the KMZ; edit it to correct positions).
-- `uv run python -c "import data; data.web_demo()"` writes a synthetic day (`?day=demo`) without reading any MiniSEED.
+- `uv run midas web_demo` writes a synthetic day (`?day=demo`) without reading any MiniSEED.
 
 ## Project Structure
 ```bash
 .
 ├── midas/            # The Python package (import midas.door, midas.plot, …)
-│   ├── analysis/     # Analyze data (cross correlation, PhaseNet DAS, up/down-going separation)
+│   ├── __main__.py   # `uv run midas <task>` command line
+│   ├── tasks.py      # The tasks (draw, fk, compareAB, updown, web_day, …)
+│   ├── analysis/     # Processing (bandpass, Water) and analysis (cross correlation, PhaseNet DAS, up/down-going separation)
 │   ├── door/         # Search, load and transform data
 │   ├── plot/         # Generate figures (wave, waterfall, f-k, wiggle, histogram)
 │   ├── utils/        # Other tools
@@ -116,9 +123,7 @@ uv run python -m http.server 8765 -d web         # then open http://localhost:87
 ├── web/              # Web viewer (index.html, style.css, js/ modules); data in web/data/<day>/ (not in git)
 ├── config.toml       # Event times, fiber segments and task parameters
 ├── tests/
-├── data.py           # Processing tasks
-├── example.py        # Usage example
-└── plot_*_hist.py    # Histogram scripts
+└── example.py        # Library usage example (main shock on hole A)
 ```
 
 ## Major Logs

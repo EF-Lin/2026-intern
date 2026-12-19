@@ -1,4 +1,5 @@
 import csv
+import gc
 import os
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Optional
@@ -7,7 +8,7 @@ import dascore as dc
 import obspy as op
 from tqdm import tqdm
 
-from midas.utils import nptime_range_convt, usable_cpus
+from midas.utils import time_range, to_utc, usable_cpus
 
 
 def load_mini(files: list | str, time: Optional[tuple[Any, Any]] = None, *, pad: float = 0.0) -> op.Stream:
@@ -32,9 +33,9 @@ def load_mini(files: list | str, time: Optional[tuple[Any, Any]] = None, *, pad:
     if time is None:
         starttime = endtime = None
     else:
-        t0, t1 = nptime_range_convt(time)
-        starttime = op.UTCDateTime(str(t0)) - pad
-        endtime = op.UTCDateTime(str(t1)) + pad
+        t0, t1 = time_range(time)
+        starttime = to_utc(t0) - pad
+        endtime = to_utc(t1) + pad
 
     if isinstance(files, str):
         files = [files]
@@ -46,11 +47,21 @@ def load_mini(files: list | str, time: Optional[tuple[Any, Any]] = None, *, pad:
 
     data = op.Stream()
     empty = []
-    with ThreadPoolExecutor(max(1, min(usable_cpus(), len(files)))) as ex:
-        for f, st in tqdm(zip(files, ex.map(read, files)), total=len(files), desc="Reading Data", disable=len(files) == 1):
-            if time is not None and not any(tr.stats.npts for tr in st):
-                empty.append(f)
-            data += st
+    # Garbage collection must not run inside a reader thread: a closed matplotlib figure (TkAgg) leaves Tk objects
+    # whose __del__ only works on the main thread ("Tcl_AsyncDelete: async handler deleted by the wrong thread" kills
+    # the process). So collect here on the main thread and pause automatic collection while the threads read.
+    gc.collect()
+    was_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        with ThreadPoolExecutor(max(1, min(usable_cpus(), len(files)))) as ex:
+            for f, st in tqdm(zip(files, ex.map(read, files)), total=len(files), desc="Reading Data", disable=len(files) == 1):
+                if time is not None and not any(tr.stats.npts for tr in st):
+                    empty.append(f)
+                data += st
+    finally:
+        if was_enabled:
+            gc.enable()
 
     if empty:
         raise ValueError(f"{len(empty)} file(s) have no data in {starttime} - {endtime}: {empty}")

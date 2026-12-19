@@ -7,8 +7,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
+from cycler import cycler
 
-from midas.utils import mkdir
+from midas.utils import MAIN_TOL, mkdir, near_time
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +35,7 @@ def plot_hist(
     title: str,
     output: str,
     highlight_time: Optional[str] = None,
+    highlight_tol: float = MAIN_TOL,
     time_col: str = "Time",
     unit: str = "",
     symbol: Optional[str] = None,
@@ -44,7 +46,8 @@ def plot_hist(
     """
     Publication-style histogram of ``df[col]`` with a statistics box.
 
-    Rows whose ``time_col`` equals ``highlight_time`` are marked with dashed lines.
+    Rows whose ``time_col`` is within ±``highlight_tol`` s of ``highlight_time`` are marked with dashed lines (the same
+    quake appears a few seconds apart in different tables).
     ``symbol``/``fmt`` control the legend text of highlighted values.
     ``inf`` and missing values are dropped. Returns the output path.
     """
@@ -53,14 +56,23 @@ def plot_hist(
     data = valid_df[col]
     u = f" {unit}" if unit else ""
 
-    sns.set_theme(style="ticks", context="paper", font_scale=1.2)
-    plt.rcParams.update(_STYLE)
+    # same look as sns.set_theme(style="ticks", context="paper", font_scale=1.2) + _STYLE, but only inside this function
+    rc = {
+        **sns.axes_style("ticks", {"font.family": "sans-serif"}),
+        **sns.plotting_context("paper", font_scale=1.2),
+        "axes.prop_cycle": cycler("color", sns.color_palette("deep")),
+        **_STYLE,
+    }
+    with plt.rc_context(rc):
+        return _draw_hist(data, valid_df, col, binwidth, xlabel, title, output, highlight_time, highlight_tol, time_col, u, symbol, fmt, figsize, dpi)
 
+
+def _draw_hist(data, valid_df, col, binwidth, xlabel, title, output, highlight_time, highlight_tol, time_col, u, symbol, fmt, figsize, dpi) -> str:
     fig, ax = plt.subplots(figsize=figsize, dpi=dpi)
     sns.histplot(data, binwidth=binwidth, kde=False, color="#4C72B0", edgecolor="black", alpha=0.8, ax=ax, stat="count")
 
     if highlight_time is not None:
-        targets = valid_df.loc[valid_df[time_col] == highlight_time, col]
+        targets = valid_df.loc[near_time(valid_df[time_col], highlight_time, highlight_tol), col]
         many = len(targets) > 1
         for idx, value in enumerate(targets):
             c = _HIGHLIGHT_COLORS[idx % len(_HIGHLIGHT_COLORS)]

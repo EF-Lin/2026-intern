@@ -13,7 +13,7 @@ Example
 >>> from midas.analysis import Phase
 >>> runner = Phase(device='cpu')                         # loads model once
 >>> from midas.door import load_h5
->>> runner.run_patch(load_h5('2026-07-08T154732.h5'), ev_id='20260708').save('20260708.csv')
+>>> runner.run_patch(load_h5('2026-07-08T154732.h5'), ev_id='20260708').save('20260708.csv')  # -> 'picks/20260708.csv'
 """
 
 from __future__ import annotations
@@ -69,7 +69,7 @@ class Phase:
         return self
 
     def save(self, name: str = "picks.csv", *, folder: str = "picks") -> str:
-        path = mkdir(folder)
-        path = check_file(f"{path}/{name}")
+        """Write the picks to <folder>/<name> (never overwrites: ' (1)' is appended) and return that path."""
+        path = check_file(f"{mkdir(folder)}/{name}")
         self.picks.to_csv(path, index=False)
-        return str(self.picks)
+        return path

@@ -1,8 +1,7 @@
 from __future__ import annotations
 
 import io
-from math import ceil
-from typing import Any, Optional, Self
+from typing import Optional, Self
 
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
@@ -12,8 +11,9 @@ from mpl_toolkits.axes_grid1 import make_axes_locatable
 from PIL import Image
 from tqdm import tqdm
 
-from midas.analysis.filter import bandpass
-from midas.utils import check_file, mkdir, nptime_range_convt, patch2figdata
+from midas.analysis.water import Water
+from midas.plot.common import grid, save_figure, titles
+from midas.utils import check_file, mkdir, patch2figdata
 
 
 def single_waterfall(
@@ -58,60 +58,6 @@ def single_waterfall(
     ax.set_title(title)
 
     return ax
-
-
-class Water:
-    """
-    ### Cut and Process Patch
-    #### input
-    - pa: data, Patch.
-
-    #### method
-    cut: cut patch within a certain time range
-    - r: time range, (Any, Any)
-
-    select: return patch within a certain time range
-    - r: time range, (Any, Any)
-
-    process: process patch
-    - taper: taper time, float
-    - frequency: filter frequency, tuple
-    """
-
-    def __init__(
-        self,
-        pa: Patch,
-    ):
-        self.pa: Patch = pa
-        self.shape = self.pa.data.shape
-
-    def __str__(self):
-        return f"{self.shape[0]}x{self.shape[1]} Array"
-
-    def cut(self, r: tuple[Any, Any]) -> Self:
-        self.r = nptime_range_convt(r)
-        self.pa = self.pa.select(time=self.r)
-        return self
-
-    def select(self, r: tuple[Any, Any] = None) -> Patch:
-        r = nptime_range_convt(r)
-        return self.pa.select(time=(r[0], r[1]))
-
-    def process(
-        self,
-        taper: float = 0.01,
-        frequency: Optional[tuple[int, int]] = (1, 20),
-    ) -> Self:
-        pa = (
-            self.pa.detrend(dim="time", type="constant")  # demean
-            .detrend(dim="time", type="linear")  # linear
-            .taper(time=taper)  # taper
-        )
-        if frequency is not None:  # the project's one bandpass (midas/analysis/filter.py), zero phase
-            fs = 1 / float(pa.coords.step("time") / np.timedelta64(1, "s"))
-            pa = pa.new(data=bandpass(pa.data, fs, frequency, axis=pa.get_axis("time")))
-        self.pa = pa
-        return self
 
 
 class Fall:
@@ -163,18 +109,8 @@ class Fall:
         title: Optional[list[str]] | str = None,
         **kwargs,
     ) -> Self:
-        if isinstance(title, str):
-            fig_title = [title for _ in range(self.pa_len)]
-        elif title:
-            fig_title = title
-        else:
-            fig_title = ["Waterfall Plot" for _ in range(self.pa_len)]
-
-        ncols = int(self.pa_len**0.5)
-        nrows = int(ceil(self.pa_len / ncols))
-
-        if not vertical:
-            ncols, nrows = nrows, ncols
+        fig_title = titles(title, self.pa_len, "Waterfall Plot")
+        nrows, ncols = grid(self.pa_len, vertical)
 
         fs = (figsize[0] * ncols, figsize[1] * nrows)
         self.fig, self.ax = plt.subplots(nrows=nrows, ncols=ncols, figsize=fs)
@@ -259,7 +195,5 @@ class Fall:
         dpi: int = 200,
         filename: str = "Figure",
     ) -> Self:
-        mkdir(folder)
-        self.fig.savefig(check_file(f"{folder}/{filename}.png"), dpi=dpi, bbox_inches="tight")
-        plt.close(self.fig)
+        save_figure(self.fig, folder, filename, dpi)
         return self

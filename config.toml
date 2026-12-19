@@ -1,17 +1,19 @@
-# data.py / plot_*_hist.py 使用的設定
+# `uv run midas <任務>` 使用的設定（任務在 midas/tasks.py；`uv run midas --help` 列出全部）
 # 光纖段落以 (起始測站, 測站數) 表示，對應 Search.multi_find(station, n) = 測站 station … station + n - 1
 
 [search]
-# 資料放在 data/<日期>/：20260708 (julday 189)、20260728 (julday 209)、20261101 (julday 305)
+# 資料放在 data/<YYYYMMDD>/（20260708、20260728、20261101）；日期（與 julday）由資料夾名稱自動取得
 folder = "data/20260708"
+# date = 2026-07-08  # 資料夾名稱不是 YYYYMMDD 時才需要（例如遠端 archive）；`uv run midas … --date` 也可指定
 # 檔名模板，可含子資料夾；省略時為 "TW.{num}..S.D.{year}.{julday}"（所有檔案放同一層）
 # 遠端 archive：folder = "/ceph/midas/seiscomp/var/lib/archive"
 #               filename = "{year}/TW/{num}/S.D/TW.{num}..S.D.{year}.{julday}"
-year = 2026
-julday = 189
+
+[processing]
+frequency = [1, 20]  # 所有任務（fk、compareAB、updown、draw、mini_2_h5、web）共用的帶通濾波 (Hz)
 
 [events]
-main = ["2026-07-08T15:47:32"]
+main = ["2026-07-08T15:47:32"]  # 主震（唯一設定處）：fk / updown / draw 以此為中心；網頁與直方圖標記 ±5 秒內最近的事件（ups.csv 記為 15:47:28）
 times = [
     "2026-07-08T14:27:12",
     "2026-07-08T15:38:54",
@@ -61,7 +63,6 @@ start = 0            # 第一個通道的深度 (m)
 spacing = 4.0        # 通道間距 (m)
 cut = 2
 pad = 30
-frequency = [1, 20]  # 帶通濾波 (Hz)
 scale = 0.99         # 色階取原始資料 |振幅| 的百分位
 v_min = 500          # 選填：濾掉視速度低於此值 (m/s) 的能量（f-k 圖水平軸 f=0 附近的楔形）
 v_max = 8000         # 選填：濾掉視速度高於此值 (m/s) 的能量（f-k 圖垂直軸 k=0 附近的楔形）
@@ -85,17 +86,14 @@ figsize = [5, 9]      # 單張大小
 
 [web]                # 可視化網站（web/）的資料輸出；網頁只讀 web/data/<day>/，不碰 MiniSEED
 out = "web/data"
-day = "20260708"     # 輸出資料夾名稱
 geometry = "asset/fiber_geometry.csv"  # 通道 ↔ 經緯度錨點，可手改
 every = 5            # 每幾個通道合成一個站點（取 RMS 最大值）
 leg_offset = 12      # 折返光纖兩條腿在圖上左右各偏移幾公尺
-frequency = [1, 20]  # 帶通濾波 (Hz)，與 [updown] 相同
 event_fs = 50        # 事件窗波形的取樣率 (Hz)
 event_half = 15      # 事件窗：事件前後各幾秒存波形（每個事件約 1 MB；±300 s 約 20 MB）
 event_clip = [0, 15]  # 事件色階上限 = 發生時間後這段（秒）所有站 |振幅| 的第 99 百分位
-events = []          # 另外要存波形的事件（UTC）；15:47:32 與 ups.csv 的 15:47:28 是同一個主震，不重複存
+events = []          # 另外要存波形的事件（UTC）；主震已在 ups.csv（15:47:28），不重複存
 events_csv = "asset/20260708/ups.csv"  # 再加入此表 Time 欄的事件（UTC）；留空則不用
-main_shock = "2026-07-08T15:47:28"  # 網頁以橘色標記的主震（須在上面的事件中）；留空則不標
 counts_to_strain_rate = 0  # counts → ε/s 換算係數；0 = 未知，網頁以 counts 標示
 workers = 0          # web_day 同時處理幾個通道檔（每個約 500 MB 記憶體）；0 = 自動：用 3/4 的 CPU（留給別人，midas/utils/cpus.py CPU_SHARE），並依可用記憶體減少
 cache = "web/cache"  # web_day 的中間結果（float16 RMS + 壓縮事件波形，0708 約 150–200 MB）；留空則每次全部重算
@@ -129,7 +127,6 @@ output = "image/data.csv"
 
 [hist]
 csv = "image/data.csv"
-highlight_time = "2026-07-08T15:47:32"
 
 [hist.lags_AB]
 binwidth = 10

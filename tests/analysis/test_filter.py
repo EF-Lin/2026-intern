@@ -3,8 +3,8 @@ import obspy
 import pytest
 from dascore import Patch
 
-from midas.analysis import bandpass
-from midas.plot import Finger, Water
+from midas.analysis import Water, bandpass
+from midas.plot import Finger
 
 FS = 100
 N = 6000  # 60 s

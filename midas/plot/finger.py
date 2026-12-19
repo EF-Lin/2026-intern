@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import io
-from math import ceil
 from typing import Any, Optional, Self
 
 import matplotlib.dates as mdates
@@ -12,7 +11,8 @@ from PIL import Image
 from tqdm import tqdm
 
 from midas.analysis.filter import bandpass
-from midas.utils import check_file, mkdir, obtime_range_convt, tr2array
+from midas.plot.common import grid, save_figure, titles
+from midas.utils import check_file, mkdir, time_range, to_utc, tr2array
 
 
 def single_wave(
@@ -90,7 +90,7 @@ class Finger:
         """
         if not isinstance(r, (tuple, list)):
             r = (r, d)
-        self._time_range = obtime_range_convt(tuple(r))
+        self._time_range = tuple(to_utc(t) for t in time_range(tuple(r)))
         return self
 
     def __str__(self):
@@ -164,18 +164,8 @@ class Finger:
         title: Optional[list[str]] | str = None,
         **kwargs,
     ) -> Self:
-        if isinstance(title, str):
-            fig_title = [title for _ in range(self.st_len)]
-        elif title:
-            fig_title = title
-        else:
-            fig_title = ["Wave Plot" for _ in range(self.st_len)]
-
-        ncols = int(self.st_len**0.5)
-        nrows = int(ceil(self.st_len / ncols))
-
-        if not vertical:
-            ncols, nrows = nrows, ncols
+        fig_title = titles(title, self.st_len, "Wave Plot")
+        nrows, ncols = grid(self.st_len, vertical)
 
         fs = (figsize[0] * ncols, figsize[1] * nrows)
         self.fig, self.ax = plt.subplots(nrows=nrows, ncols=ncols, figsize=fs)
@@ -264,8 +254,6 @@ class Finger:
         """
         self._ensure_fig(figsize, **kwargs)
         filename = f"{self._time_range[0].strftime("%Y-%m-%dT%H%M%S")}_wave_plot" if filename is None else filename
-        folder = mkdir(folder)
-        self.fig.savefig(check_file(f"{folder}/{filename}.png"), dpi=dpi, bbox_inches="tight")
-        plt.close(self.fig)
+        save_figure(self.fig, folder, filename, dpi)
         self.fig = None
         return self

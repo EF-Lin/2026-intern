@@ -3,8 +3,19 @@
 Newest session first. Each entry: date, what changed (commits), state of `feature_list.json`, what is next.
 Keep entries short; details belong in commit messages and AGENTS.md.
 
+## 2026-12-19: architecture group C (review C10–C13)
+- C10 `test-plot-coverage`: tests/plot/, tests/utils/test_figtools.py, tests/conftest.py (Agg); search tests → tests/door/ and use data/20260708 (they looked for data_100Hz and always skipped). C11 `lint-clean`: ruff dev dependency, `ruff check .` clean, init.sh runs it. C12 `example-runs`: example.py rewritten, runs. C13 `phase-save-path`: Phase.save returns the path. README `[search]` archive note fixed (date, not year/julday).
+- State: `uv run pytest` 148 passed, 0 skipped; init.sh OK. Not committed (user commits B + C). Next: user commits, then other branches sync (prompt given in chat).
+
+## 2026-12-19: architecture group B (plans/2026-12-19-structure-b.md, done)
+- data.py, plot_*_hist.py and the empty __main__.py removed; tasks in `midas/tasks.py`, run as `uv run midas <task>` (`midas/__main__.py`, `[project.scripts]`). Water → `midas/analysis/water.py`; plot helpers `midas/plot/common.py`, plot_hist style scoped; `[search]` day from folder name / date, `[processing] frequency`, web day = search date; `midas.utils.time_range`. Outputs byte-identical to 17df9f5 (see plan). Not committed.
+- Fixed on the way: Tk crash from threaded load_mini after a figure (perf-speedup regression).
+- feature_list: step commands now `uv run midas …` (user asked to drop data.py); entries cli-tasks, proc-water-module, plot-shared-helpers, config-single-source, utils-time-range pass.
+- Main shock: one setting `[events] main` = 15:47:32 (user's choice); `[web] main_shock`, `[hist] highlight_time` removed; web label / hist highlight use `near_time` (±5 s).
+- State: `uv run pytest` 125 passed, 6 skipped. User commits group B. Open: group C; other branches sync after the commit.
+
 ## 2026-12-19: architecture review, group A fixes
-- Review findings A1–A4 (correctness), B5–B9 (structure), C10–C13 (quality) were given to the user in chat; A1–A3 fixed, not committed:
+- Review findings A1–A4 (correctness), B5–B9 (structure), C10–C13 (quality) were given to the user in chat; A1–A3 fixed (commit 17df9f5):
   - `task-compareab-pad`: compareAB now cuts ±(cut + pad) → process → ±cut (`[compareAB] pad = 30`); 16 of 56 lags_AB changed. New result `image/data (1).csv` (old `image/data.csv` kept).
   - `proc-bandpass-shared`: `src/analysis/filter.py` `bandpass` used by Water / Finger / web; only Finger's output changes (was causal, 20 ms late).
   - `door-multi-find-count`: `multi_find(ch, n)` = n files; task segments got n + 1 (same channels).
@@ -13,7 +24,7 @@ Keep entries short; details belong in commit messages and AGENTS.md.
 - State: `uv run pytest` 112 passed, 6 skipped.
 
 ## 2026-12-19: speed-up (perf-speedup)
-- `src/web/real.py` closed-form detrend + no-gap fast path (per channel 0.90 → 0.35 s); `src/web/arrivals.py` batched bootstrap / xcorr / neighbour stack (write_day 10.5 → 8.9 s); `load_mini` threads + `format="MSEED"` (165 files 1.9 → 0.55 s, fk 3.2 → 1.9 s). All outputs identical to the old code. `[web] workers = 0` now = automatic; both use `src/utils/cpus.py` `usable_cpus()` = 3/4 of the CPUs (6 here), leaving cores for others. Not committed.
+- `src/web/real.py` closed-form detrend + no-gap fast path (per channel 0.90 → 0.35 s); `src/web/arrivals.py` batched bootstrap / xcorr / neighbour stack (write_day 10.5 → 8.9 s); `load_mini` threads + `format="MSEED"` (165 files 1.9 → 0.55 s, fk 3.2 → 1.9 s). All outputs identical to the old code. `[web] workers = 0` now = automatic; both use `usable_cpus()` = 3/4 of the CPUs (6 here), leaving cores for others. Commit 17df9f5.
 - State: `uv run pytest` 106 passed, 6 skipped; `perf-speedup` passes. Plan: `plans/2026-12-19-speedup.md` (active).
 - User keeps figure size / dpi and the matplotlib backend as they are. Next: web_day full run not re-timed (no local cache).
 

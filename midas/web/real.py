@@ -22,10 +22,10 @@ from tqdm import tqdm
 from midas.analysis.filter import bandpass
 from midas.utils import usable_cpus
 
-logger = logging.getLogger(__name__)
-
 from .cache import DayCache
 from .store import SECONDS_PER_DAY
+
+logger = logging.getLogger(__name__)
 
 FS = 100  # MiDAS sampling rate (Hz)
 

@@ -1,8 +1,8 @@
 """
-Logging setup for entry points (data.py, plot_*_hist.py).
+Logging setup for the entry point (`midas` command, midas/__main__.py).
 
 Modules under midas/ only do `logger = logging.getLogger(__name__)` and never configure logging themselves;
-the script that runs calls `start_log()` once.
+the command line calls `start_log()` once.
 """
 
 import logging

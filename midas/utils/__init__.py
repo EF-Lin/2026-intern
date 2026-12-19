@@ -1,6 +1,6 @@
 from .config import load_config
+from .convert import MAIN_TOL, near_time, time_range, to_datetime64, to_utc
 from .cpus import usable_cpus
-from .convert import nptime_range_convt, obtime_range_convt
 from .figtools import patch2figdata, tr2array
 from .folder import check_file, mkdir, random_mkdir
 from .log import start_log
@@ -12,8 +12,11 @@ __all__ = [
     "check_file",
     "timer",
     "random_mkdir",
-    "nptime_range_convt",
-    "obtime_range_convt",
+    "time_range",
+    "near_time",
+    "MAIN_TOL",
+    "to_datetime64",
+    "to_utc",
     "patch2figdata",
     "tr2array",
     "dicts2csv",

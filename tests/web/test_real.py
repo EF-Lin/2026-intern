@@ -1,8 +1,8 @@
 import os
 
 import numpy as np
-import pytest
 import obspy
+import pytest
 
 from midas.web.real import FS, process_channel
 

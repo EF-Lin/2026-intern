@@ -62,3 +62,26 @@ def test_pad(mseed_files) -> None:
 def test_window_outside_data(mseed_files) -> None:
     with pytest.raises(ValueError, match="no data"):
         load_mini(mseed_files, ("2026-07-09T05:00:00", 10))
+
+
+def test_load_mini_keeps_gc_state(tmp_path):
+    """Automatic garbage collection is paused only while the reader threads run (Tk objects must die on the main thread)."""
+    import gc
+
+    import numpy as np
+    import obspy
+
+    from midas.door import load_mini
+
+    tr = obspy.Trace(np.arange(1000, dtype=np.int32), header=dict(sampling_rate=100, station="1"))
+    path = str(tmp_path / "ch")
+    obspy.Stream([tr]).write(path, format="MSEED", encoding="STEIM2")
+    assert gc.isenabled()
+    load_mini([path, path])
+    assert gc.isenabled()
+    gc.disable()
+    try:
+        load_mini([path, path])
+        assert not gc.isenabled()  # a caller that disabled gc keeps it disabled
+    finally:
+        gc.enable()

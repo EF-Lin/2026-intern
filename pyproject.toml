@@ -21,12 +21,15 @@ dependencies = [
 # 請依 Phasenet-DAS_TCOC 的說明另外安裝並放到 Python path 上。
 phasenet = []
 
+[project.scripts]
+midas = "midas.__main__:main"  # uv run midas <task> …
+
 [build-system]
 requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-# only the midas package; data.py, example.py, plot_*_hist.py are scripts run from the repo root
+# only the midas package (example.py is not part of it)
 include = ["midas*"]
 
 [tool.pytest.ini_options]
@@ -45,4 +48,5 @@ quote-style = "preserve"
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]

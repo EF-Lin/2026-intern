@@ -2,7 +2,7 @@
 
 ## Session workflow
 Three files carry state between sessions; read them before work, update them before ending.
-- Start, only when the session will change code or work on a feature / plan: `bash init.sh` (uv sync, pytest, `node --check` of `web/js/`, local data present, open features and plans, git status; ~10 s, starts no server, writes nothing in the repo). Then read the top entry of `progress.md` and the `passes: false` entries of `feature_list.json`. If init.sh fails, fix or report that first.
+- Start, only when the session will change code or work on a feature / plan: `bash init.sh` (uv sync, pytest, `ruff check`, `node --check` of `web/js/`, local data present, open features and plans, git status; ~10 s, starts no server, writes nothing in the repo). Then read the top entry of `progress.md` and the `passes: false` entries of `feature_list.json`. If init.sh fails, fix or report that first.
   Skip it for questions, explanations and docs-only edits; run it anyway when the user asks or the last `progress.md` entry reports a failure.
 - `feature_list.json`: one entry per feature or known defect (`id`, `category`, `description`, `steps`, `needs`, `passes`, `verified`, `notes`, optional `plan`).
   - Set `passes: true` (and `verified` to today's date) only after running that entry's `steps` this session. Tests count only where `steps` say so; viewer features need a browser check.
@@ -23,17 +23,16 @@ Read this instead of scanning the tree; open a file only when the task touches i
 
 | Path | What lives there |
 |------|------------------|
-| `config.toml` | All task parameters: `[search]` data folder, `[events]` times, `[segments]` fiber legs `{station, n}`, one table per task (`[fk]`, `[updown]`, `[compareAB]`, `[hist]`, `[web]` …). Loaded by `midas.utils.load_config`. |
-| `data.py` | Task entry point (see "Usage"). `se()` builds the `Search` lazily, so tasks that read no MiniSEED run without `data/`. |
-| `plot_lags_hist.py`, `plot_vap_hist.py` | Histogram scripts reading `image/data.csv`. |
-| `example.py` | Old usage example (hard-coded paths, not maintained). |
+| `config.toml` | All task parameters: `[search]` data folder (its `YYYYMMDD` name gives the day; `date` only for other names), `[processing] frequency` (the one band for every task), `[events]` times, `[segments]` fiber legs `{station, n}`, one table per task (`[fk]`, `[updown]`, `[compareAB]`, `[hist]`, `[web]` …). Loaded by `midas.utils.load_config`. |
+| `midas/tasks.py`, `midas/__main__.py` | The tasks (one function per task, each takes the config dict, registered in `TASKS`) and the `midas` command line (see "Usage"). Tasks build their `Search` when they run, so tasks that read no MiniSEED run without `data/`. |
+| `example.py` | Library usage example: main shock on hole A, step by step (needs `data/20260708`; `uv run python example.py`). |
 | `midas/door/` | I/O. `search.py`: `Search` maps channel numbers → file paths (`find`, `multi_find`; `DEFAULT_FILENAME` / `ARCHIVE_FILENAME`). `load.py`: `load_mini` (optional time window + `pad`), `load_h5`, `load_csv`. `transform.py`: `transfer` (obspy `Stream` → `Patch`, depth = `start + Δch·spacing`), `save` (→ `.h5`). |
-| `midas/plot/` | Figures; each class wraps a `Patch` (or list of patches for side-by-side panels) and has `set_plot()` + `*_save()`. `waterfall.py`: `Water` (process / cut chain) and `Fall` (waterfall). `finger.py`: `Finger` (single-channel wave). `folks.py`: `Folk` (f-k). `wiggle.py`: `Wiggle`. `hist.py`: `plot_hist`. |
-| `midas/analysis/` | `filter.py`: `bandpass` (the one zero-phase 4-corner Butterworth; `Water.process`, `Finger.process` and the web export all use it). `cross.py`: `CC` cross-correlation (`calculate().pick()`). `updown.py`: `separate_updown` (f-k up/down-going split). `fold.py`: `fold_legs`, `leg_shift`, `mirror_depth` (stack the two legs of a U-shaped borehole fiber). `phasenet.py`: `Phase` (PhaseNet-DAS via external `DAS_ML`, lazy import). |
-| `midas/utils/` | `config.py` (`load_config`), `cpus.py` (`usable_cpus`: 3/4 of the CPUs, used by `load_mini` threads and `web_day` workers), `folder.py` (`mkdir`, `check_file` — never overwrites, appends ` (1)`), `convert.py` (time-range conversion), `figtools.py`, `saving.py` (`dicts2csv`), `timing.py` (`@timer`, logs run time), `log.py` (`start_log(level=INFO, filename=None)`; only entry points call it, modules use `logging.getLogger(__name__)`, no `print`). |
+| `midas/plot/` | Figures; each class wraps a `Patch` (or list of patches for side-by-side panels) and has `set_plot()` + `*_save()`. `common.py`: `titles`, `grid`, `save_figure` (shared by the classes). `waterfall.py`: `Fall` (waterfall). `finger.py`: `Finger` (single-channel wave). `folks.py`: `Folk` (f-k). `wiggle.py`: `Wiggle`. `hist.py`: `plot_hist` (its seaborn style stays inside the call). |
+| `midas/analysis/` | `filter.py`: `bandpass` (the one zero-phase 4-corner Butterworth; `Water.process`, `Finger.process` and the web export all use it). `water.py`: `Water` (cut / process chain on a Patch). `cross.py`: `CC` cross-correlation (`calculate().pick()`). `updown.py`: `separate_updown` (f-k up/down-going split). `fold.py`: `fold_legs`, `leg_shift`, `mirror_depth` (stack the two legs of a U-shaped borehole fiber). `phasenet.py`: `Phase` (PhaseNet-DAS via external `DAS_ML`, lazy import). |
+| `midas/utils/` | `config.py` (`load_config`), `cpus.py` (`usable_cpus`: 3/4 of the CPUs, used by `load_mini` threads and `web_day` workers), `folder.py` (`mkdir`, `check_file` — never overwrites, appends ` (1)`), `convert.py` (`time_range`, `to_datetime64`, `to_utc`: the one time parser), `figtools.py`, `saving.py` (`dicts2csv`), `timing.py` (`@timer`, logs run time), `log.py` (`start_log(level=INFO, filename=None)`; only entry points call it, modules use `logging.getLogger(__name__)`, no `print`). |
 | `midas/web/` | Web viewer data export (see "Web viewer" below). `geometry.py`: `load_sections`, `build_stations`, `fiber_lines` (fiber route from `asset/fiber_geometry.csv`). `real.py`: `build_day` (MiniSEED → station RMS + event windows, parallel). `cache.py`: `DayCache`. `arrivals.py`: `event_arrivals` (picks + plane-wave fit). `store.py`: `write_day` (→ `web/data/<day>/`). `demo.py`: `make_demo` (synthetic day). |
 | `web/` | Static site, no build step: `index.html`, `style.css`, `js/` ES modules (Three.js from CDN): `main.js` (entry: controls, resize, main loop), `state.js` (`S`, `EV`, `$`, `fmt`, `activeEvent`; the only shared mutable state), `colors.js` (colormaps, RMS / envelope / signed values, `stationRGB`), `load.js` (fetch day files, `setT`), `scene3d.js` (3D scene, picking, arrow), `shot.js` (save PNG), `panels.js` (colorbar, arrival text, station panel), `timeline.js` (timeline + day waterfall), `eventview.js` (event zoom waterfall + event bar). Reads only `web/data/<day>/`. |
-| `tests/` | pytest, mirrors `midas/` (`tests/load/test_search.py` skips without local data; `tests/web/` covers the export). Run `uv run pytest`. |
+| `tests/` | pytest, mirrors `midas/` (`tests/door/test_search.py` local-data cases skip without `data/20260708`; `tests/plot/` saves figures to tmp folders, `tests/conftest.py` sets the Agg backend; `tests/web/` covers the export). Run `uv run pytest`; lint with `uv run ruff check .` (kept clean, `init.sh` runs it). |
 | `feature_list.json`, `progress.md`, `init.sh`, `plans/` | Session state, start check and plan documents (see "Session workflow"). |
 
 Gitignored, local-only:
@@ -44,13 +43,15 @@ Gitignored, local-only:
 - `image/` (figures + `data.csv`), `picks/`, `*.pth`, `t.py`.
 - `asset/fiber_geometry.csv` (fiber route + channel anchors for the web viewer, built from the KMZ; hand-editable).
 - `web/data/<day>/` (site data, ~86 MB for 0708) and `web/cache/<day>/` (export cache, ~250 MB).
-Outputs go to `image/` (figures) and `picks/` (PhaseNet) relative to the working directory, so run scripts from the repo root.
+Outputs go to `image/` (figures) and `picks/` (PhaseNet) relative to the working directory, and `config.toml` is read from there too, so run `midas` from the repo root.
 
 ## Usage
-Run from the repo root (outputs are relative paths). Settings live in `config.toml`. Pick a task by editing
-`data.py`'s `__main__` (currently `compareAB()`) or run one directly: `uv run python -c "import data; data.fk()"`.
+Run from the repo root (outputs and `config.toml` are relative paths): `uv run midas <task> [<task> ...]`
+(also `uv run python -m midas …`). `uv run midas --help` lists the tasks. Options: `--config path`, `--folder data/<YYYYMMDD>`
+(another day: the folder name gives the date, the config's `date` is ignored), `--date YYYY-MM-DD`, `--log file`, `-v`.
+From Python: `from midas.tasks import TASKS; TASKS["fk"](load_config())` (call `start_log()` first to see INFO lines).
 
-| Task (`data.py`) | Config | Does | Output |
+| Task (`midas/tasks.py`) | Config | Does | Output |
 |---|---|---|---|
 | `draw` | `[draw]` | 1 channel, whole day, wave ±10 s around each `events.main` | `image/<time>_wave_plot.png` |
 | `mini_2_h5` | `[mini_2_h5]` | segment whole day → `Water.process` → dasdae `.h5` | `<events.main[0]>.h5` in cwd (`:` dropped) |
@@ -58,15 +59,15 @@ Run from the repo root (outputs are relative paths). Settings live in `config.to
 | `fk` | `[fk]` | per `events.main`: read ±cut+pad, process, cut, f-k | `image/<a>_to_<b>_fk_plot_<time>.png` |
 | `compareAB` | `[compareAB]`, `events.fk_csv` | CC of two channels at each `Time` of `fk_csv` (cut ±(cut + pad), process, cut ±cut) | `image/data.csv` (+ `correlation_AB`, `lags_AB` in samples) |
 | `updown` | `[updown]`, `[updown.wiggle]` | f-k up/down split on a borehole leg; `stack_legs` folds the U fiber; `csv` empty = `events.main` | `image/<a>_to_<b>_updown_<time>.png` (+ `_wiggle_`, `_updown_fk_`) |
-| `web_day(folder=None)` / `web_demo` | `[web]` … | see "Web viewer" | `web/data/<day>/` |
+| `hist_lags` / `hist_vap` | `[hist]`, `[hist.lags_AB]` / `[hist.v_ap]` | histogram of `[hist] csv` column `lags_AB` / `v_ap` | `[hist.*] output` |
+| `web_day` / `web_demo` | `[web]` … | see "Web viewer" | `web/data/<YYYYMMDD>/`, `web/data/demo/` |
 
-`plot_lags_hist.py` / `plot_vap_hist.py`: `[hist]`, read `[hist] csv` (columns `Time`, `lags_AB` / `v_ap`).
-Saves never overwrite: an existing name becomes `name (1).png`. Messages go through `logging`: `data.py`'s `__main__` and the hist scripts call `start_log()` (pass `filename=` to also append to a log file); in `python -c "import data; ..."` call `data.start_log()` first or INFO lines are not shown.
+Every task filters with `[processing] frequency`. Saves never overwrite: an existing name becomes `name (1).png`. Messages go through `logging`; the `midas` command calls `start_log()` (`--log file` also appends to a file).
 
 Library chain (signatures with defaults; open the file only to change them):
 ```python
-se = Search(folder="data/20260708", filename=None, year=2026, julday=189)  # or date=; filename=ARCHIVE_FILENAME on the server
-se.find(ch) -> path;  se.multi_find(ch, n) -> paths of ch … ch+n-1
+se = Search(folder="data/20260708", filename=None, date=None, year=None, julday=None)  # day: date= | year+julday | YYYYMMDD folder name, else ValueError; filename=ARCHIVE_FILENAME on the server
+se.find(ch) -> path (must exist);  se.path(ch) -> path (may not exist);  se.multi_find(ch, n) -> paths of ch … ch+n-1;  se.date
 st = load_mini(paths, time=None, pad=0.0)            # obspy Stream; time = (t, ±s) | (t0, t1), skips records outside
 pa, (first, last) = transfer(st, spacing=4.0, start=0.0)  # Patch dims (depth, time); trims st in place
 Water(pa).process(taper=0.01, frequency=(1, 20)).cut((t, s)).pa   # demean, detrend, taper, bandpass
@@ -79,7 +80,7 @@ CC(a, [b, ...]).calculate().pick(dt=None) -> [{"correlation", "lags"[, "lag_seco
 fold_legs(down, up, offset=0);  leg_shift(down, up, max_shift=10) -> (best, shifts, cc)
 save(pa, name) -> <name>.h5;  load_h5(path);  load_csv(path) -> list[dict];  dicts2csv(rows, filename=)
 ```
-- Times are UTC strings (`2026-07-08T15:47:32`, `2026/07/08 15:47:32` and `20260708 15:47:32` also work). `(t, s)` = ±s seconds, `(t0, t1)` = range.
+- Times are UTC strings (`2026-07-08T15:47:32`, `2026/07/08 15:47:32` and `20260708 15:47:32` also work), datetime64 or UTCDateTime. `(t, s)` = ±s seconds (fractional ok), `(t0, t1)` = range; all parsed by `midas.utils.time_range`.
 - Event-window recipe: `load_mini(files, (t, cut), pad=30)` → `transfer` → `process()` → `cut((t, cut))`, so filter edges fall outside the window. When one channel set is cut at many times (compareAB), read the whole day once instead.
 - `*_save` writes to `image/` by default; `set_plot` takes a list of patches for side-by-side panels.
 
@@ -109,12 +110,12 @@ plain black/white UI with only the data colored (seismic colormap), labelled uni
 (files stay UTC), 1–20 Hz bandpass like `Water.process`, 5 channels per station (max RMS).
 
 Run:
-- Export a day: `uv run python -c "import data; data.web_day()"` (or `web_day(folder=...)` for another data folder). Settings in `[web]`, `[web.arrivals]`.
-- Serve: `uv run python -m http.server 8765 -d web` → `http://localhost:8765/?day=20260708` (`.claude/launch.json` "web"). `?day=demo` = synthetic data from `web_demo()`.
+- Export a day: `uv run midas web_day` (another day: `uv run midas web_day --folder data/20260728`; the output folder is the search date). Settings in `[web]`, `[web.arrivals]`, band in `[processing]`.
+- Serve: `uv run python -m http.server 8765 -d web` → `http://localhost:8765/?day=20260708` (`.claude/launch.json` "web"). `?day=demo` = synthetic data from `uv run midas web_demo`.
 
 Export (`web_day`):
 - Slow part (read + filter every channel file) is cached in `web/cache/<day>/`: float16 log10 station RMS + compressed float32 100 Hz event windows. First run ~5 min for 0708 (1524 channels, 6 workers; faster since perf-speedup, `[web] workers = 0` = auto: 3/4 of the CPUs (`midas/utils/cpus.py` `CPU_SHARE`), fewer if memory is short); later runs ~10 s; a new event ~25 s (reads only its window ± 30 s pad). The cache drops itself when the band, station grouping, available channels or day change, and drops only the event windows when `event_half` changes. Always go through the cache.
-- Events = `[web] events` + `events_csv` (0708: the 56 events of `asset/20260708/ups.csv`), ±`event_half` = 15 s. `main_shock` (0708: 15:47:28 UTC; 15:47:32 elsewhere in config.toml is the same quake) is drawn orange.
+- Events = `[web] events` + `events_csv` (0708: the 56 events of `asset/20260708/ups.csv`), ±`event_half` = 15 s. The main shock is `[events] main` (15:47:32 UTC, the only place it is set); the nearest event within ±5 s (`midas.utils.near_time`, `MAIN_TOL`) is drawn orange (0708: the ups.csv event at 15:47:28). `hist_*` highlights its row the same way.
 - First-arrival picks + plane-wave fit (`[web.arrivals]`, `midas/web/arrivals.py`) run on the 100 Hz traces; the site stores 50 Hz int16. Changing them needs no MiniSEED read. The direction is not reliable yet: the 0708 main-shock first pick is pulled early by a zero-moveout instrument spike on the whole fiber at 15:47:20 UTC (not fixed), and surface picks scatter by hundreds of ms; once picks are fixed, the ±100 m channel positions become the limit.
 
 Site files (`web/data/<day>/`, little-endian, time-major (time, station)): `meta.json` (stations, fiber lines, events with `scale`, `vmax`, `section_clip`, `arrivals`, `label`), `overview.bin` uint8 (1440, n_st) per-minute max, `rms_HH.bin` uint8 (3600, n_st) log10 1 s RMS (0 = no data), `event_K.bin` int16 (n, n_st), value × `scale[st]` / 32767 = counts. `web/data/index.json` lists the days.

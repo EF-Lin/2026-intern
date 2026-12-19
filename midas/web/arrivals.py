@@ -275,7 +275,10 @@ def event_arrivals(stations: list[dict], data: np.ndarray, fs: float, t_hint: fl
     first = float(np.nanmin(picks)) if np.isfinite(picks).any() else None
     rel = [None if not np.isfinite(p) else round((p - first) * 1e3, 1) for p in picks]
     out = dict(
-        method=f"mean of ±{half} neighbour stations, STA/LTA onset + cross-correlation with stacked onset (cc >= 0.5), plane-wave fit t = t0 + s·(x, y) - q·depth, trimmed LSQ; ±1σ = station bootstrap ⊕ ±{pos_sigma:g} m section-position jitter",
+        method=(
+            f"mean of ±{half} neighbour stations, STA/LTA onset + cross-correlation with stacked onset (cc >= 0.5), "
+            f"plane-wave fit t = t0 + s·(x, y) - q·depth, trimmed LSQ; ±1σ = station bootstrap ⊕ ±{pos_sigma:g} m section-position jitter"
+        ),
         first=None if first is None else round(first, 3),  # s after the window start
         rel_ms=rel,
         n_picked=int(np.isfinite(picks).sum()),

@@ -7,7 +7,7 @@ import numpy as np
 from dascore import Patch
 from matplotlib.colors import LogNorm
 
-from midas.utils import check_file, mkdir
+from midas.plot.common import save_figure, titles
 
 
 def single_fk(
@@ -152,12 +152,7 @@ class Folk:
         title: Optional[list[str]] | str = None,
         **kwargs,
     ) -> Self:
-        if isinstance(title, str):
-            fig_title = [title for _ in range(self.pa_len)]
-        elif title:
-            fig_title = title
-        else:
-            fig_title = ["f-k Spectrum" for _ in range(self.pa_len)]
+        fig_title = titles(title, self.pa_len, "f-k Spectrum")
 
         fs = (figsize[0] * self.pa_len, figsize[1])
         self.fig, axes = plt.subplots(1, self.pa_len, figsize=fs)
@@ -181,7 +176,5 @@ class Folk:
         dpi: int = 200,
         filename: str = "FK_plot",
     ) -> Self:
-        mkdir(folder)
-        self.fig.savefig(check_file(f"{folder}/{filename}.png"), dpi=dpi, bbox_inches="tight")
-        plt.close(self.fig)
+        save_figure(self.fig, folder, filename, dpi)
         return self

@@ -30,7 +30,7 @@
       "id": "plot-waterfall",
       "category": "plot",
       "description": "Water.process (demean, detrend, taper, 1-20 Hz bandpass) and cut; Fall waterfall PNG for one patch or side-by-side panels, plus Fall.gif.",
-      "steps": ["uv run python -c \"import data; data.fk()\" writes processed waterfalls via the same chain", "open the PNG in image/ and check panels, axes and title"],
+      "steps": ["uv run midas fk writes processed waterfalls via the same chain", "open the PNG in image/ and check panels, axes and title"],
       "needs": ["data/20260708"],
       "passes": true,
       "verified": "",
@@ -40,7 +40,7 @@
       "id": "plot-finger",
       "category": "plot",
       "description": "Finger: single-channel wave around a time (set_time_range, focus_save); data.draw() saves one figure per events.main.",
-      "steps": ["uv run python -c \"import data; data.draw()\"", "check image/<time>_wave_plot.png"],
+      "steps": ["uv run midas draw", "check image/<time>_wave_plot.png"],
       "needs": ["data/20260708"],
       "passes": true,
       "verified": "",
@@ -60,7 +60,7 @@
       "id": "task-fk",
       "category": "task",
       "description": "data.fk(): per events.main, read +-cut+pad, process, cut, f-k plot with peak f / k / v_ap in Folk.info.",
-      "steps": ["uv run python -c \"import data; data.fk()\"", "check image/<a>_to_<b>_fk_plot_<time>.png"],
+      "steps": ["uv run midas fk", "check image/<a>_to_<b>_fk_plot_<time>.png"],
       "needs": ["data/20260708"],
       "passes": true,
       "verified": "",
@@ -70,7 +70,7 @@
       "id": "task-compareAB",
       "category": "task",
       "description": "data.compareAB(): cross-correlate two channels at each Time of events.fk_csv; CC.calculate().pick() -> image/data.csv (correlation_AB, lags_AB).",
-      "steps": ["uv run pytest tests/analysis/test_cross.py", "uv run python -c \"import data; data.compareAB()\" writes image/data.csv"],
+      "steps": ["uv run pytest tests/analysis/test_cross.py", "uv run midas compareAB writes image/data.csv"],
       "needs": ["data/20260708", "asset/20260708/ups.csv"],
       "passes": true,
       "verified": "2026-12-19",
@@ -80,17 +80,17 @@
       "id": "task-hist",
       "category": "task",
       "description": "plot_lags_hist.py / plot_vap_hist.py: histograms of lags_AB and v_ap from [hist] csv.",
-      "steps": ["uv run python plot_lags_hist.py", "uv run python plot_vap_hist.py"],
+      "steps": ["uv run midas hist_lags", "uv run midas hist_vap"],
       "needs": ["image/data.csv"],
       "passes": true,
       "verified": "",
-      "notes": ""
+      "notes": "2026-12-19: the scripts are now the tasks `uv run midas hist_lags` / `hist_vap`; step commands updated."
     },
     {
       "id": "task-updown",
       "category": "task",
       "description": "separate_updown f-k up/down-going split on a borehole leg (v_min / v_max wedges, tapers), fold_legs / leg_shift to stack the U fiber; data.updown() writes waterfall, f-k and wiggle figures.",
-      "steps": ["uv run pytest tests/analysis/test_updown.py tests/analysis/test_fold.py", "uv run python -c \"import data; data.updown()\""],
+      "steps": ["uv run pytest tests/analysis/test_updown.py tests/analysis/test_fold.py", "uv run midas updown"],
       "needs": ["data/20260708"],
       "passes": true,
       "verified": "2026-12-19",
@@ -100,7 +100,7 @@
       "id": "task-mini-2-h5",
       "category": "task",
       "description": "data.mini_2_h5(): whole day of a segment -> Water.process -> dasdae .h5.",
-      "steps": ["uv run python -c \"import data; data.mini_2_h5()\"", "load_h5 on the result"],
+      "steps": ["uv run midas mini_2_h5", "load_h5 on the result"],
       "needs": ["data/20260708"],
       "passes": true,
       "verified": "",
@@ -110,7 +110,7 @@
       "id": "task-phasenet",
       "category": "task",
       "description": "data.pn(): PhaseNet-DAS picks on an .h5 via external DAS_ML -> picks/picks.csv.",
-      "steps": ["install DAS_ML on the Python path", "uv run python -c \"import data; data.pn()\"", "check picks/picks.csv"],
+      "steps": ["install DAS_ML on the Python path", "uv run midas pn", "check picks/picks.csv"],
       "needs": ["DAS_ML", "[pn] h5 file"],
       "passes": false,
       "verified": "",
@@ -120,7 +120,7 @@
       "id": "web-export",
       "category": "web",
       "description": "web_day(): MiniSEED day -> web/data/<day>/ (meta.json, overview.bin, rms_HH.bin, event_K.bin) through the web/cache/<day>/ cache; web_demo() writes the synthetic ?day=demo.",
-      "steps": ["uv run pytest tests/web", "uv run python -c \"import data; data.web_demo()\"", "with data: uv run python -c \"import data; data.web_day()\" (~10 s with a warm cache)"],
+      "steps": ["uv run pytest tests/web", "uv run midas web_demo", "with data: uv run midas web_day (~10 s with a warm cache)"],
       "needs": ["data/20260708 for web_day"],
       "passes": true,
       "verified": "2026-12-19",
@@ -170,11 +170,11 @@
       "id": "utils-logging",
       "category": "utils",
       "description": "Progress messages go through the logging module: src/ modules use logging.getLogger(__name__), only entry points (data.py, plot_*_hist.py) call src.utils.start_log (INFO by default, optional log file, noisy third-party loggers at WARNING).",
-      "steps": ["uv run pytest tests/utils/test_log.py", "uv run python -c \"import data; data.start_log(); data.web_demo()\" prints timestamped INFO lines and no matplotlib / numba DEBUG"],
+      "steps": ["uv run pytest tests/utils/test_log.py", "uv run midas web_demo prints timestamped INFO lines and no matplotlib / numba DEBUG"],
       "needs": [],
       "passes": true,
       "verified": "2026-12-19",
-      "notes": "Worker processes in src/web/real.py do not log (spawn on Windows would not inherit the setup); build_day logs in the main process."
+      "notes": "Worker processes in src/web/real.py do not log (spawn on Windows would not inherit the setup); build_day logs in the main process. 2026-12-19: data.py / plot_*_hist.py were replaced by the `midas` command (midas/__main__.py calls start_log); step commands updated to `uv run midas …`."
     },
     {
       "id": "perf-speedup",
@@ -183,12 +183,12 @@
       "steps": [
         "uv run pytest",
         "Benchmark in plans/2026-12-19-speedup.md: old vs new timings and max output difference on local 0708 channels",
-        "uv run python -c \"import data; data.start_log(); data.compareAB()\" gives the same correlation_AB / lags_AB as before (within tolerance)"
+        "uv run midas compareAB gives the same correlation_AB / lags_AB as before (within tolerance)"
       ],
       "needs": ["data/20260708"],
       "passes": true,
       "verified": "2026-12-19",
-      "notes": "Outputs bit-identical to the old code in every comparison; timings in the plan. Figure size / dpi, web workers and the matplotlib backend still need the user's decision.",
+      "notes": "Outputs bit-identical to the old code in every comparison; timings in the plan. Figure size / dpi, web workers and the matplotlib backend still need the user's decision. 2026-12-19 regression found and fixed: the threaded load_mini could let Python's garbage collector delete Tk objects of a closed figure in a reader thread, killing the process (Tcl_AsyncDelete) when a task drew a figure before reading (e.g. `midas draw fk`); load_mini now collects on the main thread and pauses gc while its threads run (tests/door/test_load.py).",
       "plan": "plans/2026-12-19-speedup.md"
     },
     {
@@ -197,7 +197,7 @@
       "description": "compareAB filters each event window with [compareAB] pad seconds on both sides and cuts back to ±cut afterwards (the event-window recipe), so filter edge effects do not change correlation_AB / lags_AB.",
       "steps": [
         "uv run pytest",
-        "uv run python -c \"import data; data.start_log(); data.compareAB()\" writes image/data.csv (or a ' (n)' copy) whose lags_AB equal a reference computed by cutting ±(cut + pad), Water.process(), cut ±cut"
+        "uv run midas compareAB writes image/data.csv (or a ' (n)' copy) whose lags_AB equal a reference computed by cutting ±(cut + pad), Water.process(), cut ±cut"
       ],
       "needs": ["data/20260708", "asset/20260708/ups.csv"],
       "passes": true,
@@ -237,12 +237,133 @@
       "steps": [
         "bash init.sh",
         "uv build --wheel -o <tmp>; the wheel holds only midas/; with only the wheel on sys.path, from another folder, `import midas.door, midas.plot, midas.analysis, midas.web, midas.utils` works",
-        "uv run python -c \"import data; data.start_log(); data.web_demo()\" runs"
+        "uv run midas web_demo runs"
       ],
       "needs": [],
       "passes": true,
       "verified": "2026-12-19",
       "notes": "Renamed 2026-12-19 (git mv, history kept). Older entries, plans and progress keep their src/ paths as written; read src/ as midas/. midas/utils/config.py still finds config.toml two folders up, so installed copies outside the repo need load_config(path)."
+    },
+    {
+      "id": "cli-tasks",
+      "category": "task",
+      "description": "No data.py: tasks live in midas/tasks.py, take the config dict, and run as `uv run midas <task> [task ...] [--config path] [--folder path] [--log file]` (also `python -m midas`); the histogram scripts are tasks too.",
+      "steps": [
+        "uv run pytest tests/test_cli.py",
+        "uv run midas --help lists every task",
+        "uv run midas web_demo runs and logs INFO lines"
+      ],
+      "needs": [],
+      "passes": true,
+      "verified": "2026-12-19",
+      "notes": "Done 2026-12-19. All tasks except mini_2_h5 (needs ~8 GB) and pn (DAS_ML) were run with the old commit 17df9f5 and with `uv run midas …`: every PNG, CSV and web_demo file byte-identical. load_config now reads ./config.toml (working directory).",
+      "plan": "plans/2026-12-19-structure-b.md"
+    },
+    {
+      "id": "proc-water-module",
+      "category": "processing",
+      "description": "Water (cut / process chain on a Patch) lives in midas/analysis/, not in the plot package; plotting modules only draw.",
+      "steps": [
+        "uv run pytest",
+        "grep finds no class Water under midas/plot/"
+      ],
+      "needs": [],
+      "passes": true,
+      "verified": "2026-12-19",
+      "notes": "Done 2026-12-19: midas/analysis/water.py; `from midas.analysis import Water`.",
+      "plan": "plans/2026-12-19-structure-b.md"
+    },
+    {
+      "id": "plot-shared-helpers",
+      "category": "plot",
+      "description": "Fall, Folk, Wiggle and Finger share title / grid / save helpers (midas/plot/common.py); plot_hist does not change global matplotlib / seaborn state. Figures are pixel-identical to before.",
+      "steps": [
+        "uv run pytest",
+        "render each plot class before and after the change and compare the PNG pixels"
+      ],
+      "needs": [],
+      "passes": true,
+      "verified": "2026-12-19",
+      "notes": "Done 2026-12-19: 8 reference figures pixel-identical; a waterfall drawn after plot_hist now equals one drawn in a fresh process (the seaborn theme used to leak).",
+      "plan": "plans/2026-12-19-structure-b.md"
+    },
+    {
+      "id": "config-single-source",
+      "category": "config",
+      "description": "Each setting has one source: [search] date (Search needs a date or a YYYYMMDD folder name, no hard-coded day), [processing] frequency for every task, and the web export day comes from the search date.",
+      "steps": [
+        "uv run pytest tests/load/test_search.py",
+        "a task run on another data folder (--folder data/<YYYYMMDD>) uses that folder's date"
+      ],
+      "needs": [],
+      "passes": true,
+      "verified": "2026-12-19",
+      "notes": "Done 2026-12-19: [search] year/julday → folder name or date; [processing] frequency replaces [updown] / [web] frequency; [web] day removed (= search date). Checked: `midas draw --folder …/20260728` looked up the .209 file. Main shock: user chose 15:47:32; [web] main_shock and [hist] highlight_time removed, web label and hist highlight take the nearest time within ±5 s of [events] main (near_time). web_demo / hist on image/data.csv unchanged; data (1).csv now highlights its 15:47:28 row.",
+      "plan": "plans/2026-12-19-structure-b.md"
+    },
+    {
+      "id": "utils-time-range",
+      "category": "utils",
+      "description": "One time-range parser midas.utils.time_range (time, ±seconds) | (time, time) -> datetime64 pair, fractional seconds allowed; obspy users convert from it.",
+      "steps": [
+        "uv run pytest tests/utils/test_convert.py"
+      ],
+      "needs": [],
+      "passes": true,
+      "verified": "2026-12-19",
+      "notes": "Done 2026-12-19: nptime_range_convt / obtime_range_convt replaced; fractional seconds used to raise.",
+      "plan": "plans/2026-12-19-structure-b.md"
+    },
+    {
+      "id": "test-plot-coverage",
+      "category": "tests",
+      "description": "midas/plot (Fall, Folk, Wiggle, Finger, plot_hist, common helpers) and midas/utils/figtools have tests; tests mirror midas/ (search tests under tests/door/) and the local-data search tests run when data/20260708 exists.",
+      "steps": [
+        "uv run pytest tests/plot tests/utils/test_figtools.py tests/door/test_search.py"
+      ],
+      "needs": [],
+      "passes": true,
+      "verified": "2026-12-19",
+      "notes": "Done 2026-12-19: tests/plot/test_plot.py (titles, grid, save_figure, Fall, Folk finds a synthetic 10 Hz / 2 km/s plane wave, Wiggle, Finger, plot_hist leaves rcParams alone), tests/utils/test_figtools.py; tests/load/test_search.py → tests/door/ and pointed at data/20260708 (it looked for data_100Hz, so its 6 local cases always skipped). 148 passed, 0 skipped."
+    },
+    {
+      "id": "lint-clean",
+      "category": "tooling",
+      "description": "uv run ruff check . reports no errors; ruff is a dev dependency and init.sh runs it.",
+      "steps": [
+        "uv run ruff check .",
+        "bash init.sh shows the ruff section and ends with init.sh: OK"
+      ],
+      "needs": [],
+      "passes": true,
+      "verified": "2026-12-19",
+      "notes": "Done 2026-12-19: ruff in [dependency-groups] dev; fixed real.py E402, arrivals.py E501 (same method string), 2 import orders. init.sh has a ruff section, ran OK."
+    },
+    {
+      "id": "example-runs",
+      "category": "docs",
+      "description": "example.py runs against the current API (no removed parameters) on data/20260708.",
+      "steps": [
+        "uv run python example.py"
+      ],
+      "needs": [
+        "data/20260708"
+      ],
+      "passes": true,
+      "verified": "2026-12-19",
+      "notes": "Done 2026-12-19: rewritten for the current API (Search from the folder name, pad recipe, Water from midas.analysis, logging); ran in 3.2 s, waterfall / f-k / wave PNGs looked right (deleted after the check)."
+    },
+    {
+      "id": "phase-save-path",
+      "category": "analysis",
+      "description": "Phase.save() returns the path of the written CSV, as documented.",
+      "steps": [
+        "uv run pytest tests/analysis/test_phasenet.py"
+      ],
+      "needs": [],
+      "passes": true,
+      "verified": "2026-12-19",
+      "notes": "Done 2026-12-19: save() returned str(self.picks); now the CSV path. Test uses a fake DAS_ML module. pn task logs the path."
     }
   ]
 }

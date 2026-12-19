@@ -4,47 +4,28 @@ import pytest
 
 from midas.door.search import ARCHIVE_FILENAME, Search
 
+DAY = os.path.join("data", "20260708")  # local MiniSEED (gitignored)
+
+
+def local(num: int) -> str:
+    return os.path.join(DAY, f"TW.{num:05d}..S.D.2026.189")
+
 
 @pytest.fixture
 def sear() -> Search:
-    if not os.path.isdir("data_100Hz"):
-        pytest.skip("local data folder data_100Hz not present")
-    se = Search(folder="data_100Hz/")
-    return se
+    if not os.path.isdir(DAY):
+        pytest.skip(f"local data folder {DAY} not present")
+    return Search(folder=DAY)  # day from the folder name
 
 
-@pytest.mark.parametrize(
-    "n, expected",
-    [
-        (55, "data_100Hz\\TW.00055..S.D.2026.189"),
-        (123, "data_100Hz\\TW.00123..S.D.2026.189"),
-        (1567, "data_100Hz\\TW.01567..S.D.2026.189"),
-    ],
-)
-def test_find(sear: Search, n: int, expected: str) -> None:
-    assert sear.find(n) == expected
+@pytest.mark.parametrize("n", [55, 123, 1567])
+def test_find(sear: Search, n: int) -> None:
+    assert sear.find(n) == local(n)
 
 
-@pytest.mark.parametrize(
-    "n, r, expected",
-    [
-        (55, 2, ["data_100Hz\\TW.00055..S.D.2026.189", "data_100Hz\\TW.00056..S.D.2026.189"]),
-        (
-            123,
-            5,
-            [
-                "data_100Hz\\TW.00123..S.D.2026.189",
-                "data_100Hz\\TW.00124..S.D.2026.189",
-                "data_100Hz\\TW.00125..S.D.2026.189",
-                "data_100Hz\\TW.00126..S.D.2026.189",
-                "data_100Hz\\TW.00127..S.D.2026.189",
-            ],
-        ),
-        (1567, 3, ["data_100Hz\\TW.01567..S.D.2026.189", "data_100Hz\\TW.01568..S.D.2026.189", "data_100Hz\\TW.01569..S.D.2026.189"]),
-    ],
-)
-def test_multi_find(sear: Search, n: int, r: int, expected: list[str]) -> None:
-    assert sear.multi_find(n, r) == expected
+@pytest.mark.parametrize("n, count", [(55, 2), (123, 5), (1567, 3)])
+def test_multi_find(sear: Search, n: int, count: int) -> None:
+    assert sear.multi_find(n, count) == [local(n + i) for i in range(count)]
 
 
 @pytest.fixture
@@ -55,8 +36,23 @@ def fake_folder(tmp_path):
 
 
 def test_default_filename(fake_folder) -> None:
-    se = Search(folder=str(fake_folder))
+    se = Search(folder=str(fake_folder), date="2026-07-08")
     assert se.find(10).endswith("TW.00010..S.D.2026.189")
+
+
+def test_no_day_is_an_error(fake_folder) -> None:
+    with pytest.raises(ValueError, match="YYYYMMDD"):
+        Search(folder=str(fake_folder))
+
+
+def test_day_from_folder_name(tmp_path) -> None:
+    day = tmp_path / "20260728"
+    day.mkdir()
+    (day / "TW.00010..S.D.2026.209").touch()
+    se = Search(folder=str(day))
+    assert (se.year, se.julday, str(se.date)) == (2026, 209, "2026-07-28")
+    assert se.find(10).endswith("TW.00010..S.D.2026.209")
+    assert Search(folder=str(day), date="2026-07-08").julday == 189  # an explicit date wins
 
 
 def test_year_julday(fake_folder) -> None:
@@ -78,7 +74,7 @@ def test_date(fake_folder, date) -> None:
 
 
 def test_fixed_filename_still_works(fake_folder) -> None:
-    se = Search(folder=str(fake_folder), filename="TW.{num}..S.D.2026.209", year=1999)
+    se = Search(folder=str(fake_folder), filename="TW.{num}..S.D.2026.209", year=1999, julday=1)
     assert se.find(10).endswith("TW.00010..S.D.2026.209")
 
 

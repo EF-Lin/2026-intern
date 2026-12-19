@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Session start check: sync deps, run tests, syntax-check web/js, report local data.
+# Session start check: sync deps, run tests, lint, syntax-check web/js, report local data.
 # Run from anywhere: bash init.sh   (Git Bash on Windows works). Starts no server and writes nothing in the repo.
 set -u
 cd "$(dirname "$0")"
@@ -11,6 +11,9 @@ uv sync --quiet || fail=1
 echo "== pytest"
 uv run pytest -q 2>&1 | tail -n 3
 [ "${PIPESTATUS[0]}" -eq 0 ] || fail=1
+
+echo "== ruff"
+uv run ruff check . --quiet && echo "ruff: clean" || fail=1
 
 echo "== node --check web/js"
 if command -v node >/dev/null 2>&1; then
