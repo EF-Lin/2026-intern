@@ -33,3 +33,8 @@ select = ["E", "F", "I", "W"]
 
 [tool.ruff.format]
 quote-style = "preserve"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

@@ -1,5 +1,22 @@
 # CLAUDE.md
 
+## Session workflow
+Three files carry state between sessions; read them before work, update them before ending.
+- Start, only when the session will change code or work on a feature / plan: `bash init.sh` (uv sync, pytest, `node --check` of `web/js/`, local data present, open features and plans, git status; ~10 s, starts no server, writes nothing in the repo). Then read the top entry of `progress.md` and the `passes: false` entries of `feature_list.json`. If init.sh fails, fix or report that first.
+  Skip it for questions, explanations and docs-only edits; run it anyway when the user asks or the last `progress.md` entry reports a failure.
+- `feature_list.json`: one entry per feature or known defect (`id`, `category`, `description`, `steps`, `needs`, `passes`, `verified`, `notes`, optional `plan`).
+  - Set `passes: true` (and `verified` to today's date) only after running that entry's `steps` this session. Tests count only where `steps` say so; viewer features need a browser check.
+  - Change only `passes`, `verified`, `notes` and `plan`. Never delete an entry or reword `description` / `steps` without the user's OK.
+  - New work: add an entry with `passes: false` first. Work on one entry at a time.
+  - A regression flips `passes` back to `false` with a note.
+- `progress.md`: newest session first; date, what changed (commit hashes), test status, open entries, next step. A few lines, no duplication of AGENTS.md or commit messages.
+- `plans/`: one Markdown file per plan or experiment, `plans/YYYY-MM-DD-<slug>.md`, copied from `plans/TEMPLATE.md` (header: Status `draft` / `active` / `done` / `abandoned`, Feature id, Updated, Owner; then Goal, Approach, Tried, Open questions).
+  - Write a plan before multi-session or exploratory work; small fixes need none. Link it from the feature entry (`"plan": "plans/…md"`).
+  - Before changing a plan someone else owns, read it whole; update `Updated` and `Owner`, add to `Tried` (newest first) instead of rewriting history, and keep failed attempts with the reason.
+  - Never delete a plan: set Status to `done` or `abandoned` with a one-line reason. Plans are committed (other worktrees and sessions read them), with the user's OK like any commit.
+  - `progress.md` only names which plan moved; the details live in the plan.
+- End of session: update both files (and any plan you worked on), leave `uv run pytest` passing (or say why not in `progress.md`). Committing still needs the user's OK.
+
 ## Project map
 DAS (MiDAS fiber) processing: MiniSEED → dascore `Patch` (dims `depth`, `time`) → filter / analyze → figures & CSV.
 Read this instead of scanning the tree; open a file only when the task touches it.
@@ -17,6 +34,7 @@ Read this instead of scanning the tree; open a file only when the task touches i
 | `src/web/` | Web viewer data export (see "Web viewer" below). `geometry.py`: `load_sections`, `build_stations`, `fiber_lines` (fiber route from `asset/fiber_geometry.csv`). `real.py`: `build_day` (MiniSEED → station RMS + event windows, parallel). `cache.py`: `DayCache`. `arrivals.py`: `event_arrivals` (picks + plane-wave fit). `store.py`: `write_day` (→ `web/data/<day>/`). `demo.py`: `make_demo` (synthetic day). |
 | `web/` | Static site, no build step: `index.html`, `style.css`, `js/` ES modules (Three.js from CDN): `main.js` (entry: controls, resize, main loop), `state.js` (`S`, `EV`, `$`, `fmt`, `activeEvent`; the only shared mutable state), `colors.js` (colormaps, RMS / envelope / signed values, `stationRGB`), `load.js` (fetch day files, `setT`), `scene3d.js` (3D scene, picking, arrow), `shot.js` (save PNG), `panels.js` (colorbar, arrival text, station panel), `timeline.js` (timeline + day waterfall), `eventview.js` (event zoom waterfall + event bar). Reads only `web/data/<day>/`. |
 | `tests/` | pytest, mirrors `src/` (`tests/load/test_search.py` skips without local data; `tests/web/` covers the export). Run `uv run pytest`. |
+| `feature_list.json`, `progress.md`, `init.sh`, `plans/` | Session state, start check and plan documents (see "Session workflow"). |
 
 Gitignored, local-only:
 - `data/<YYYYMMDD>/` MiniSEED (one file per channel); `data/*.h5`.

@@ -1,0 +1,170 @@
+{
+  "_rules": [
+    "One entry per user-visible feature or known defect. Agents only flip `passes` (and update `notes` / `verified` / `plan`); never delete an entry or reword `description` / `steps` without the user's OK.",
+    "`passes` is true only after the `steps` were run in this session and behaved as described. Tests alone are enough only where `steps` say so.",
+    "New work gets a new entry with `passes: false` before it is started. Work on one entry at a time.",
+    "`verified` = date (YYYY-MM-DD) of the last check; `needs` lists what the steps require beyond `uv sync` (local data, DAS_ML, browser); optional `plan` = path of the plans/ file for this entry."
+  ],
+  "features": [
+    {
+      "id": "io-search",
+      "category": "io",
+      "description": "Search maps channel numbers to MiniSEED paths (find, multi_find) for the local layout and the server archive layout (ARCHIVE_FILENAME).",
+      "steps": ["uv run pytest tests/load/test_search.py (skips without data/20260708)"],
+      "needs": ["data/20260708"],
+      "passes": true,
+      "verified": "2026-12-19",
+      "notes": ""
+    },
+    {
+      "id": "io-load-transfer",
+      "category": "io",
+      "description": "load_mini reads a time window with pad (skips records outside it); transfer turns an obspy Stream into a dascore Patch (depth, time); save / load_h5 round-trip; load_csv.",
+      "steps": ["uv run pytest tests/door"],
+      "needs": [],
+      "passes": true,
+      "verified": "2026-12-19",
+      "notes": ""
+    },
+    {
+      "id": "plot-waterfall",
+      "category": "plot",
+      "description": "Water.process (demean, detrend, taper, 1-20 Hz bandpass) and cut; Fall waterfall PNG for one patch or side-by-side panels, plus Fall.gif.",
+      "steps": ["uv run python -c \"import data; data.fk()\" writes processed waterfalls via the same chain", "open the PNG in image/ and check panels, axes and title"],
+      "needs": ["data/20260708"],
+      "passes": true,
+      "verified": "",
+      "notes": "Used by fk / updown; no dedicated unit test."
+    },
+    {
+      "id": "plot-finger",
+      "category": "plot",
+      "description": "Finger: single-channel wave around a time (set_time_range, focus_save); data.draw() saves one figure per events.main.",
+      "steps": ["uv run python -c \"import data; data.draw()\"", "check image/<time>_wave_plot.png"],
+      "needs": ["data/20260708"],
+      "passes": true,
+      "verified": "",
+      "notes": ""
+    },
+    {
+      "id": "plot-finger-gif",
+      "category": "plot",
+      "description": "Finger has a public gif() like Fall.gif (animated single-channel wave).",
+      "steps": ["Finger(st).process().set_time_range(t).gif() writes a GIF under image/"],
+      "needs": ["data/20260708"],
+      "passes": false,
+      "verified": "",
+      "notes": "Only a private Finger._gif exists (left unfinished in commit 70c4fc4)."
+    },
+    {
+      "id": "task-fk",
+      "category": "task",
+      "description": "data.fk(): per events.main, read +-cut+pad, process, cut, f-k plot with peak f / k / v_ap in Folk.info.",
+      "steps": ["uv run python -c \"import data; data.fk()\"", "check image/<a>_to_<b>_fk_plot_<time>.png"],
+      "needs": ["data/20260708"],
+      "passes": true,
+      "verified": "",
+      "notes": ""
+    },
+    {
+      "id": "task-compareAB",
+      "category": "task",
+      "description": "data.compareAB(): cross-correlate two channels at each Time of events.fk_csv; CC.calculate().pick() -> image/data.csv (correlation_AB, lags_AB).",
+      "steps": ["uv run pytest tests/analysis/test_cross.py", "uv run python -c \"import data; data.compareAB()\" writes image/data.csv"],
+      "needs": ["data/20260708", "asset/20260708/ups.csv"],
+      "passes": true,
+      "verified": "2026-12-19",
+      "notes": "verified date covers the unit tests only."
+    },
+    {
+      "id": "task-hist",
+      "category": "task",
+      "description": "plot_lags_hist.py / plot_vap_hist.py: histograms of lags_AB and v_ap from [hist] csv.",
+      "steps": ["uv run python plot_lags_hist.py", "uv run python plot_vap_hist.py"],
+      "needs": ["image/data.csv"],
+      "passes": true,
+      "verified": "",
+      "notes": ""
+    },
+    {
+      "id": "task-updown",
+      "category": "task",
+      "description": "separate_updown f-k up/down-going split on a borehole leg (v_min / v_max wedges, tapers), fold_legs / leg_shift to stack the U fiber; data.updown() writes waterfall, f-k and wiggle figures.",
+      "steps": ["uv run pytest tests/analysis/test_updown.py tests/analysis/test_fold.py", "uv run python -c \"import data; data.updown()\""],
+      "needs": ["data/20260708"],
+      "passes": true,
+      "verified": "2026-12-19",
+      "notes": "verified date covers the unit tests only."
+    },
+    {
+      "id": "task-mini-2-h5",
+      "category": "task",
+      "description": "data.mini_2_h5(): whole day of a segment -> Water.process -> dasdae .h5.",
+      "steps": ["uv run python -c \"import data; data.mini_2_h5()\"", "load_h5 on the result"],
+      "needs": ["data/20260708"],
+      "passes": true,
+      "verified": "",
+      "notes": ""
+    },
+    {
+      "id": "task-phasenet",
+      "category": "task",
+      "description": "data.pn(): PhaseNet-DAS picks on an .h5 via external DAS_ML -> picks/picks.csv.",
+      "steps": ["install DAS_ML on the Python path", "uv run python -c \"import data; data.pn()\"", "check picks/picks.csv"],
+      "needs": ["DAS_ML", "[pn] h5 file"],
+      "passes": false,
+      "verified": "",
+      "notes": "Not verifiable locally: DAS_ML is not on PyPI and not installed here."
+    },
+    {
+      "id": "web-export",
+      "category": "web",
+      "description": "web_day(): MiniSEED day -> web/data/<day>/ (meta.json, overview.bin, rms_HH.bin, event_K.bin) through the web/cache/<day>/ cache; web_demo() writes the synthetic ?day=demo.",
+      "steps": ["uv run pytest tests/web", "uv run python -c \"import data; data.web_demo()\"", "with data: uv run python -c \"import data; data.web_day()\" (~10 s with a warm cache)"],
+      "needs": ["data/20260708 for web_day"],
+      "passes": true,
+      "verified": "2026-12-19",
+      "notes": "verified date covers tests/web only."
+    },
+    {
+      "id": "web-viewer",
+      "category": "web",
+      "description": "Static viewer: 3D fiber route colored by amplitude, timeline playback, day waterfall, event zoom waterfall, settings panel (event color envelope / signed with scales, gain, arrival times), section picker, save PNG.",
+      "steps": ["serve with .claude/launch.json \"web\" (port 8765)", "open http://localhost:8765/?day=demo and ?day=20260708", "no console errors; drag timeline, pick an event, toggle envelope / signed, save PNG"],
+      "needs": ["web/data/<day>/", "browser"],
+      "passes": true,
+      "verified": "",
+      "notes": "Last checked when the ES-module split landed (a4354e4)."
+    },
+    {
+      "id": "web-arrivals",
+      "category": "web",
+      "description": "First-arrival picks + plane-wave fit (back-azimuth, apparent velocity) on 100 Hz traces, stored in meta.json events[k].arrivals and shown in the viewer.",
+      "steps": ["uv run pytest tests/web/test_arrivals.py", "check the arrival text for an event in the viewer"],
+      "needs": [],
+      "passes": true,
+      "verified": "2026-12-19",
+      "notes": ""
+    },
+    {
+      "id": "web-arrivals-direction",
+      "category": "web",
+      "description": "The plane-wave direction for the 0708 main shock is reliable: the first pick is not pulled early by the zero-moveout instrument spike at 15:47:20 UTC, and surface picks agree within tens of ms.",
+      "steps": ["re-run web_day", "main-shock first pick is after 15:47:28 UTC", "back-azimuth agrees with the catalogue epicentre"],
+      "needs": ["data/20260708"],
+      "passes": false,
+      "verified": "",
+      "notes": "Known open issue (see AGENTS.md Web viewer). After picks are fixed, +-100 m channel positions become the limit."
+    },
+    {
+      "id": "web-quantise-flat",
+      "category": "web",
+      "description": "src/web/store.py quantise handles qmax == qmin (flat or all-NaN RMS) without a divide-by-zero RuntimeWarning.",
+      "steps": ["uv run pytest tests/web -W error::RuntimeWarning"],
+      "needs": [],
+      "passes": false,
+      "verified": "",
+      "notes": "4 RuntimeWarnings from store.py:26 in tests/web/test_web.py on 2026-12-19."
+    }
+  ]
+}
