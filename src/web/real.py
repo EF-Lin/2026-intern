@@ -10,6 +10,7 @@ Per station (`every` channels): log10 of the max RMS of its channels; event wave
 Results are cached per day (src/web/cache.py), so later runs only compute what changed.
 """
 
+import logging
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -17,6 +18,8 @@ import numpy as np
 import obspy
 from scipy.signal import butter, sosfiltfilt
 from tqdm import tqdm
+
+logger = logging.getLogger(__name__)
 
 from .cache import DayCache
 from .store import SECONDS_PER_DAY
@@ -192,7 +195,7 @@ def build_day(
         have[t] = w
         if cache:
             cache.save_event(t, w)
-    print(f"RMS: {'computed' if acc.rms is not None else 'cached'}; events: {len(need)} computed, {len(events) - len(need)} cached")
+    logger.info("RMS: %s; events: %d computed, %d cached", "computed" if acc.rms is not None else "cached", len(need), len(events) - len(need))
 
     step = FS // event_fs
     out = []

@@ -1,5 +1,6 @@
 """MiDAS 資料處理任務。參數集中在 config.toml，修改最下方 __main__ 選擇要跑的任務。"""
 
+import logging
 from functools import cache
 from pathlib import Path
 
@@ -9,7 +10,9 @@ from tqdm import tqdm
 from src.analysis import CC, fold_legs, leg_shift, separate_updown
 from src.door import Search, load_csv, load_h5, load_mini, save, transfer
 from src.plot import Fall, Finger, Folk, Water, Wiggle
-from src.utils import dicts2csv, load_config, timer
+from src.utils import dicts2csv, load_config, start_log, timer
+
+logger = logging.getLogger("data")
 
 cfg = load_config()
 main = cfg["events"]["main"]
@@ -51,7 +54,7 @@ def pn():
 
     data = load_h5(cfg["pn"]["h5"])
     picks = Phase().run_patch(data).save()
-    print(picks)
+    logger.info("picks: %s", picks)
 
 
 @timer
@@ -66,7 +69,7 @@ def fk():
         wa = Water(pa=patch).process().cut((np.datetime64(i), c["cut"]))
         folk = Folk(wa.pa)
         folk.set_plot().fk_save(filename=name)
-        print(folk.info)
+        logger.info("%s f-k peak: %s", i, folk.info)
 
 
 @timer
@@ -83,7 +86,7 @@ def compareAB():
         wa2 = Water(pa2).cut((t, c["cut"])).process()
 
         ret = CC(wa1.pa.data, [wa2.pa.data]).calculate().pick()
-        print(ret)
+        logger.info("%s CC: %s", i["Time"], ret)
 
         # 將計算結果新增為該事件的新欄位
         i["correlation_AB"] = float(ret[0]["correlation"])
@@ -106,7 +109,7 @@ def _stack_legs(patch, stations: tuple[str, str], event: str, c: dict):
         a, b = (Water(pa=p).process(frequency=f).pa.select(time=win) for p in (patch, up))
         best, shifts, cc = leg_shift(a, b, max_shift=c.get("max_shift", 10))
         zero = cc[np.argmin(np.abs(shifts))]
-        print(f"{event} leg shift: best {best:+.0f} ch (cc={np.nanmax(cc):.3f}), 0 ch cc={zero:.3f}, using {c.get('leg_offset', 0)}")
+        logger.info("%s leg shift: best %+.0f ch (cc=%.3f), 0 ch cc=%.3f, using %s", event, best, np.nanmax(cc), zero, c.get("leg_offset", 0))
     return fold_legs(patch, up, offset=c.get("leg_offset", 0)), (stations[0], up_stations[1])
 
 
@@ -181,7 +184,7 @@ def web_demo():
     folder = write_day(
         c["out"], d["day"], d["start"], stations, fiber_lines(sections), log_rms, events, _web_info(c, origin, demo=True), arrivals=arrivals, clip_window=tuple(c["event_clip"])
     )
-    print(f"{len(stations)} stations -> {folder}")
+    logger.info("%d stations -> %s", len(stations), folder)
 
 
 @timer
@@ -205,7 +208,7 @@ def web_day(folder: str | None = None):
     start = f"{c['day'][:4]}-{c['day'][4:6]}-{c['day'][6:]}T00:00:00"
     times = list(c["events"]) + ([row["Time"] for row in load_csv(c["events_csv"])] if c.get("events_csv") else [])
     times = sorted(set(times), key=np.datetime64)  # time order (E1, E2, … on the page)
-    print(f"{len(times)} events")
+    logger.info("%d events", len(times))
     cache = DayCache(Path(c["cache"]) / c["day"], day_start=start, frequency=c["frequency"], stations=stations, channels=paths, half=c["event_half"]) if c.get("cache") else None
     log_rms, events = build_day(paths, stations, start, c["frequency"], times, c["event_half"], c["event_fs"], workers=c.get("workers", 6), cache=cache)
     for ev in events:
@@ -214,8 +217,9 @@ def web_day(folder: str | None = None):
     arrivals = c.get("arrivals", {})
     arrivals = None if arrivals.get("skip") else {k: v for k, v in arrivals.items() if k != "skip"}
     folder = write_day(c["out"], c["day"], start, stations, fiber_lines(sections), log_rms, events, _web_info(c, origin, demo=False), arrivals=arrivals, clip_window=tuple(c["event_clip"]))
-    print(f"{len(paths)} channels, {len(stations)} stations -> {folder}")
+    logger.info("%d channels, %d stations -> %s", len(paths), len(stations), folder)
 
 
 if __name__ == "__main__":
+    start_log()  # start_log(filename="image/data.log") also keeps a log file
     compareAB()

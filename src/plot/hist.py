@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from typing import Optional
 
 import matplotlib.pyplot as plt
@@ -8,6 +9,8 @@ import pandas as pd
 import seaborn as sns
 
 from src.utils import mkdir
+
+logger = logging.getLogger(__name__)
 
 _HIGHLIGHT_COLORS = ["#C44E52", "#E58606"]
 
@@ -91,5 +94,5 @@ def plot_hist(
         mkdir(folder)
     fig.savefig(output, bbox_inches="tight")
     plt.close(fig)
-    print(f"[Done] saved to: {output}")
+    logger.info("saved to %s", output)
     return output

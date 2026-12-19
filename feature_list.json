@@ -165,6 +165,16 @@
       "passes": false,
       "verified": "",
       "notes": "4 RuntimeWarnings from store.py:26 in tests/web/test_web.py on 2026-12-19."
+    },
+    {
+      "id": "utils-logging",
+      "category": "utils",
+      "description": "Progress messages go through the logging module: src/ modules use logging.getLogger(__name__), only entry points (data.py, plot_*_hist.py) call src.utils.start_log (INFO by default, optional log file, noisy third-party loggers at WARNING).",
+      "steps": ["uv run pytest tests/utils/test_log.py", "uv run python -c \"import data; data.start_log(); data.web_demo()\" prints timestamped INFO lines and no matplotlib / numba DEBUG"],
+      "needs": [],
+      "passes": true,
+      "verified": "2026-12-19",
+      "notes": "Worker processes in src/web/real.py do not log (spawn on Windows would not inherit the setup); build_day logs in the main process."
     }
   ]
 }

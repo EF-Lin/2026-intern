@@ -1,5 +1,8 @@
+import logging
 from functools import wraps
 from time import perf_counter
+
+logger = logging.getLogger(__name__)
 
 
 def timer(func):
@@ -9,6 +12,6 @@ def timer(func):
         try:
             return func(*args, **kwargs)
         finally:
-            print(f"{func.__name__} run time: {perf_counter() - start_time:.4f} s")
+            logger.info("%s run time: %.4f s", func.__name__, perf_counter() - start_time)
 
     return wrapper

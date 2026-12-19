@@ -3,6 +3,11 @@
 Newest session first. Each entry: date, what changed (commits), state of `feature_list.json`, what is next.
 Keep entries short; details belong in commit messages and AGENTS.md.
 
+## 2026-12-19: logging
+- `src/utils/log.py` rewritten (`start_log(level, filename)`, quiets matplotlib / numba / …); every `print` in `src/` and `data.py` now a module logger; `@timer` logs; entry points call `start_log()`. New `tests/utils/test_log.py`.
+- State: `uv run pytest` 103 passed, 6 skipped; `utils-logging` passes (web_demo check).
+- Open: unchanged (`plot-finger-gif`, `task-phasenet`, `web-arrivals-direction`, `web-quantise-flat`).
+
 ## 2026-12-19: harness files
 - Added `feature_list.json`, `progress.md`, `init.sh`, and the "Session workflow" rules in AGENTS.md.
 - Added pytest as a dev dependency (`uv add --dev pytest`): it was only hand-installed in `.venv`, so `uv sync` removed it and `uv run pytest` fell back to a global pytest without dascore.
