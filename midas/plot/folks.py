@@ -7,7 +7,7 @@ import numpy as np
 from dascore import Patch
 from matplotlib.colors import LogNorm
 
-from src.utils import check_file, mkdir
+from midas.utils import check_file, mkdir
 
 
 def single_fk(

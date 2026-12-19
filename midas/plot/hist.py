@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import seaborn as sns
 
-from src.utils import mkdir
+from midas.utils import mkdir
 
 logger = logging.getLogger(__name__)
 

@@ -47,7 +47,7 @@ def write_day(
               "pick": optional {"fs": Hz, "data": same window at a higher rate, used for the first-arrival picks}}].
     info: extra meta (filter, units, origin, …) merged into meta.json.
     arrivals: keyword arguments for `event_arrivals` (e.g. {"half": 2, "pos_sigma": 100}); None = skip the
-    first-arrival picks / plane-wave fit stored as events[k].arrivals (see src/web/arrivals.py).
+    first-arrival picks / plane-wave fit stored as events[k].arrivals (see midas/web/arrivals.py).
     clip_window: seconds relative to the event origin whose |amplitude| sets the shared color clip (vmax = 99th
     percentile over all stations with data). Using the earthquake part, not the whole mostly-noise window, keeps the
     clip from collapsing onto the surface noise level.

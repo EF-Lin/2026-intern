@@ -3,6 +3,20 @@
 Newest session first. Each entry: date, what changed (commits), state of `feature_list.json`, what is next.
 Keep entries short; details belong in commit messages and AGENTS.md.
 
+## 2026-12-19: architecture review, group A fixes
+- Review findings A1–A4 (correctness), B5–B9 (structure), C10–C13 (quality) were given to the user in chat; A1–A3 fixed, not committed:
+  - `task-compareab-pad`: compareAB now cuts ±(cut + pad) → process → ±cut (`[compareAB] pad = 30`); 16 of 56 lags_AB changed. New result `image/data (1).csv` (old `image/data.csv` kept).
+  - `proc-bandpass-shared`: `src/analysis/filter.py` `bandpass` used by Water / Finger / web; only Finger's output changes (was causal, 20 ms late).
+  - `door-multi-find-count`: `multi_find(ch, n)` = n files; task segments got n + 1 (same channels).
+  - `pkg-midas`: `src/` → `midas/` (git mv), all imports / docs updated, pyproject `[build-system]` + `packages.find include = ["midas*"]`, `.gitignore` packaging dirs; wheel verified. Older log entries and plans still say src/.
+- Other branches (claude/fervent-colden-d37fe6, claude/midas-fiber-visualization-8fcd53, das-as-a-whole) must merge master and move their src/ changes to midas/ once this is committed.
+- State: `uv run pytest` 112 passed, 6 skipped.
+
+## 2026-12-19: speed-up (perf-speedup)
+- `src/web/real.py` closed-form detrend + no-gap fast path (per channel 0.90 → 0.35 s); `src/web/arrivals.py` batched bootstrap / xcorr / neighbour stack (write_day 10.5 → 8.9 s); `load_mini` threads + `format="MSEED"` (165 files 1.9 → 0.55 s, fk 3.2 → 1.9 s). All outputs identical to the old code. `[web] workers = 0` now = automatic; both use `src/utils/cpus.py` `usable_cpus()` = 3/4 of the CPUs (6 here), leaving cores for others. Not committed.
+- State: `uv run pytest` 106 passed, 6 skipped; `perf-speedup` passes. Plan: `plans/2026-12-19-speedup.md` (active).
+- User keeps figure size / dpi and the matplotlib backend as they are. Next: web_day full run not re-timed (no local cache).
+
 ## 2026-12-19: logging
 - `src/utils/log.py` rewritten (`start_log(level, filename)`, quiets matplotlib / numba / …); every `print` in `src/` and `data.py` now a module logger; `@timer` logs; entry points call `start_log()`. New `tests/utils/test_log.py`.
 - State: `uv run pytest` 103 passed, 6 skipped; `utils-logging` passes (web_demo check).

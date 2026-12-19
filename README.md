@@ -31,8 +31,8 @@ uv run python plot_vap_hist.py   # histogram of v_ap from image/data.csv
 
 Library usage:
 ```python
-from src.door import Search, load_mini, transfer
-from src.plot import Fall, Finger, Water
+from midas.door import Search, load_mini, transfer
+from midas.plot import Fall, Finger, Water
 
 se = Search(folder="data_100Hz")
 fi = Finger(load_mini(se.find(1559))).process()
@@ -54,8 +54,8 @@ When the same channels are cut at many times (e.g. `compareAB`), reading the who
 Up-going / down-going waves in a borehole (Hole A downward leg: channels 1208–1378).
 Separate on the padded window, then cut, so edge effects of the f-k filter fall outside the figure:
 ```python
-from src.analysis import separate_updown
-from src.plot import Folk, Wiggle
+from midas.analysis import separate_updown
+from midas.plot import Folk, Wiggle
 
 t, r = "2026-07-08T15:47:32", ("2026-07-08T15:47:32", 2)
 pa, _ = transfer(load_mini(se.multi_find(1208, 170), r, pad=30), start=0)
@@ -73,7 +73,7 @@ Wiggle([raw, up, down]).set_plot(color=["black", "red", "blue"], every=4).wiggle
 
 Read directly from the MiDAS archive on the server (one folder per channel):
 ```python
-from src.door import ARCHIVE_FILENAME
+from midas.door import ARCHIVE_FILENAME
 se = Search(folder="/ceph/midas/seiscomp/var/lib/archive", filename=ARCHIVE_FILENAME, year=2026, julday=189)
 ```
 or set `folder` / `filename` / `year` / `julday` under `[search]` in `config.toml`.
@@ -83,7 +83,7 @@ Run tests:
 uv run pytest
 ```
 
-PhaseNet-DAS (`src.analysis.Phase`) additionally requires `DAS_ML`, which is not on PyPI.
+PhaseNet-DAS (`midas.analysis.Phase`) additionally requires `DAS_ML`, which is not on PyPI.
 
 ### Web viewer
 A static website that shows one day of MiDAS data on the fiber route in 3D (Hole A / B going down).
@@ -107,7 +107,7 @@ uv run python -m http.server 8765 -d web         # then open http://localhost:87
 ## Project Structure
 ```bash
 .
-├── src/
+├── midas/            # The Python package (import midas.door, midas.plot, …)
 │   ├── analysis/     # Analyze data (cross correlation, PhaseNet DAS, up/down-going separation)
 │   ├── door/         # Search, load and transform data
 │   ├── plot/         # Generate figures (wave, waterfall, f-k, wiggle, histogram)

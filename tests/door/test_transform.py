@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from obspy import Stream, Trace, UTCDateTime
 
-from src.door.transform import transfer
+from midas.door.transform import transfer
 
 T0 = UTCDateTime(2026, 7, 8, 0, 0, 0)
 

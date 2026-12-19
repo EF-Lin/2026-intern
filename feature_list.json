@@ -175,6 +175,74 @@
       "passes": true,
       "verified": "2026-12-19",
       "notes": "Worker processes in src/web/real.py do not log (spawn on Windows would not inherit the setup); build_day logs in the main process."
+    },
+    {
+      "id": "perf-speedup",
+      "category": "performance",
+      "description": "Hot paths run faster with the same outputs: web_day per-channel processing (src/web/real.py), compareAB, fk / updown reading. Outputs match the previous code within float tolerance.",
+      "steps": [
+        "uv run pytest",
+        "Benchmark in plans/2026-12-19-speedup.md: old vs new timings and max output difference on local 0708 channels",
+        "uv run python -c \"import data; data.start_log(); data.compareAB()\" gives the same correlation_AB / lags_AB as before (within tolerance)"
+      ],
+      "needs": ["data/20260708"],
+      "passes": true,
+      "verified": "2026-12-19",
+      "notes": "Outputs bit-identical to the old code in every comparison; timings in the plan. Figure size / dpi, web workers and the matplotlib backend still need the user's decision.",
+      "plan": "plans/2026-12-19-speedup.md"
+    },
+    {
+      "id": "task-compareab-pad",
+      "category": "task",
+      "description": "compareAB filters each event window with [compareAB] pad seconds on both sides and cuts back to ±cut afterwards (the event-window recipe), so filter edge effects do not change correlation_AB / lags_AB.",
+      "steps": [
+        "uv run pytest",
+        "uv run python -c \"import data; data.start_log(); data.compareAB()\" writes image/data.csv (or a ' (n)' copy) whose lags_AB equal a reference computed by cutting ±(cut + pad), Water.process(), cut ±cut"
+      ],
+      "needs": ["data/20260708", "asset/20260708/ups.csv"],
+      "passes": true,
+      "verified": "2026-12-19",
+      "notes": "Found 2026-12-19: cutting ±2 s before filtering changed lags_AB for 16 of 56 events, up to 263 samples. Fixed with [compareAB] pad = 30; image/data (1).csv equals an independent reference for all 56 rows. Peak correlations are low (~0.2-0.3), so lags stay noisy."
+    },
+    {
+      "id": "proc-bandpass-shared",
+      "category": "processing",
+      "description": "One bandpass implementation (4-corner Butterworth, zero phase, sosfiltfilt) is used by Water.process, Finger.process and the web export, so every task filters the same way and no task delays the waveform.",
+      "steps": [
+        "uv run pytest (includes an impulse test: the filtered peak stays at the impulse time for Finger and Water)",
+        "Water.process output equals the previous dascore pass_filter output on a local 0708 patch"
+      ],
+      "needs": ["data/20260708"],
+      "passes": true,
+      "verified": "2026-12-19",
+      "notes": "Found 2026-12-19: Finger.process used obspy's default causal filter (peak 20 ms late); Water (dascore) and web (scipy) were already the same zero-phase filter. Now src/analysis/filter.py bandpass everywhere; Water and web outputs bit-identical to before, Finger now zero phase (tests/analysis/test_filter.py). Tapers still differ per task (Water 1 % of the window, Finger 5 % hann, web 10 s / 5 s); they act in the padding, not changed."
+    },
+    {
+      "id": "door-multi-find-count",
+      "category": "io",
+      "description": "Search.multi_find(number, count) returns exactly count files (channels number … number + count - 1), matching config.toml segments (start station, number of stations) and AGENTS.md.",
+      "steps": [
+        "uv run pytest tests/load/test_search.py",
+        "Every [segments] entry used by a task (A, A_up, B, fk, h5) still selects the same channels as before the change"
+      ],
+      "needs": [],
+      "passes": true,
+      "verified": "2026-12-19",
+      "notes": "Found 2026-12-19: multi_find returned count + 1 files (fk n = 165 read 166 files). Fixed; A, A_up, B, fk, h5 got n + 1 and select the same channels as before. The unused surface segments (full, N-S, NE-SW, SW-NE, E-W) kept their n: they used to overlap by one channel and now add up exactly to full (1559-1583)."
+    },
+    {
+      "id": "pkg-midas",
+      "category": "packaging",
+      "description": "The code is the installable package midas (was src): imports are `from midas.<sub> import ...`, pyproject declares only midas*, and a built wheel imports from outside the repo.",
+      "steps": [
+        "bash init.sh",
+        "uv build --wheel -o <tmp>; the wheel holds only midas/; with only the wheel on sys.path, from another folder, `import midas.door, midas.plot, midas.analysis, midas.web, midas.utils` works",
+        "uv run python -c \"import data; data.start_log(); data.web_demo()\" runs"
+      ],
+      "needs": [],
+      "passes": true,
+      "verified": "2026-12-19",
+      "notes": "Renamed 2026-12-19 (git mv, history kept). Older entries, plans and progress keep their src/ paths as written; read src/ as midas/. midas/utils/config.py still finds config.toml two folders up, so installed copies outside the repo need load_config(path)."
     }
   ]
 }

@@ -1,7 +1,7 @@
 """
 PhaseNet-DAS interface for this project.
 
-This module bridges the dascore-based .h5 files produced by :func:`src.door.save`
+This module bridges the dascore-based .h5 files produced by :func:`midas.door.save`
 and the ``DAS_ML.phasenet_das`` API used in the Phasenet-DAS_TCOC notebook.
 
 ``DAS_ML`` is **not** imported at module load time; it is loaded lazily inside
@@ -10,9 +10,9 @@ if ``DAS_ML`` is not installed.
 
 Example
 -------
->>> from src.analysis import Phase
+>>> from midas.analysis import Phase
 >>> runner = Phase(device='cpu')                         # loads model once
->>> from src.door import load_h5
+>>> from midas.door import load_h5
 >>> runner.run_patch(load_h5('2026-07-08T154732.h5'), ev_id='20260708').save('20260708.csv')
 """
 
@@ -23,7 +23,7 @@ from typing import Optional
 import numpy as np
 from obspy import UTCDateTime
 
-from src.utils import check_file, mkdir
+from midas.utils import check_file, mkdir
 
 
 class Phase:

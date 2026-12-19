@@ -2,7 +2,7 @@ import logging
 
 import pytest
 
-from src.utils import start_log, timer
+from midas.utils import start_log, timer
 
 
 @pytest.fixture(autouse=True)
@@ -41,6 +41,6 @@ def test_timer_logs(caplog):
     def f():
         return 3
 
-    with caplog.at_level(logging.INFO, logger="src.utils.timing"):
+    with caplog.at_level(logging.INFO, logger="midas.utils.timing"):
         assert f() == 3
     assert "f run time:" in caplog.text

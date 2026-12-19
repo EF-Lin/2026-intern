@@ -12,7 +12,8 @@ from mpl_toolkits.axes_grid1 import make_axes_locatable
 from PIL import Image
 from tqdm import tqdm
 
-from src.utils import check_file, mkdir, nptime_range_convt, patch2figdata
+from midas.analysis.filter import bandpass
+from midas.utils import check_file, mkdir, nptime_range_convt, patch2figdata
 
 
 def single_waterfall(
@@ -101,12 +102,15 @@ class Water:
         taper: float = 0.01,
         frequency: Optional[tuple[int, int]] = (1, 20),
     ) -> Self:
-        self.pa = (
+        pa = (
             self.pa.detrend(dim="time", type="constant")  # demean
             .detrend(dim="time", type="linear")  # linear
             .taper(time=taper)  # taper
-            .pass_filter(time=frequency)  # filter
         )
+        if frequency is not None:  # the project's one bandpass (midas/analysis/filter.py), zero phase
+            fs = 1 / float(pa.coords.step("time") / np.timedelta64(1, "s"))
+            pa = pa.new(data=bandpass(pa.data, fs, frequency, axis=pa.get_axis("time")))
+        self.pa = pa
         return self
 
 

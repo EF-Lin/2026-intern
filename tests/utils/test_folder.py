@@ -2,7 +2,7 @@ import os
 
 import pytest
 
-from src.utils.folder import check_file
+from midas.utils.folder import check_file
 
 
 @pytest.fixture

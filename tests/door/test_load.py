@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from obspy import Trace, UTCDateTime
 
-from src.door.load import load_mini
+from midas.door.load import load_mini
 
 T0 = UTCDateTime(2026, 7, 8, 0, 0, 0)
 N = 100 * 600  # 10 minutes at 100 Hz

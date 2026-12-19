@@ -13,6 +13,7 @@ Back-azimuth = direction the wave comes FROM, degrees clockwise from north = dir
 """
 
 import numpy as np
+from scipy import sparse
 
 
 def _moving_mean(x: np.ndarray, n: int) -> np.ndarray:
@@ -44,26 +45,34 @@ def _first_crossing(cf: np.ndarray, thr: float) -> int | None:
     return int(i[0]) if i.size else None
 
 
-def _xcorr_lag(a: np.ndarray, b: np.ndarray) -> tuple[float, float]:
-    """Offset (samples, sub-sample) of template b inside the longer trace a, and the normalised correlation there."""
+def _xcorr_lags(a: np.ndarray, b: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Rows of a (m, L): offset (samples, sub-sample) of template b inside each row, and the normalised correlation
+    there. All rows in one go (one sliding-window product instead of one np.correlate per station).
+    """
+    m_rows = len(a)
     b = b - b.mean()
     nb = np.linalg.norm(b)
-    if nb == 0 or len(a) < len(b):
-        return 0.0, 0.0
-    num = np.correlate(a, b, mode="valid")
-    c1 = np.concatenate([[0], np.cumsum(a)])
-    c2 = np.concatenate([[0], np.cumsum(a * a)])
     m = len(b)
-    var = (c2[m:] - c2[:-m]) - (c1[m:] - c1[:-m]) ** 2 / m  # local sum of squares about the local mean
+    if nb == 0 or a.shape[1] < m:
+        return np.zeros(m_rows), np.zeros(m_rows)
+    num = np.lib.stride_tricks.sliding_window_view(a, m, axis=1) @ b
+    zero = np.zeros((m_rows, 1))
+    c1 = np.concatenate([zero, np.cumsum(a, axis=1)], axis=1)
+    c2 = np.concatenate([zero, np.cumsum(a * a, axis=1)], axis=1)
+    var = (c2[:, m:] - c2[:, :-m]) - (c1[:, m:] - c1[:, :-m]) ** 2 / m  # local sum of squares about the local mean
     r = num / (np.sqrt(np.maximum(var, 1e-30)) * nb)
-    k = int(np.argmax(r))
-    shift = 0.0
-    if 0 < k < len(r) - 1:
-        y0, y1, y2 = r[k - 1], r[k], r[k + 1]
-        d = y0 - 2 * y1 + y2
-        if d < 0:
-            shift = 0.5 * (y0 - y2) / d
-    return k + shift, float(r[k])
+    rows = np.arange(m_rows)
+    k = np.argmax(r, axis=1)
+    inner = (k > 0) & (k < r.shape[1] - 1)
+    y0 = r[rows, np.maximum(k - 1, 0)]
+    y1 = r[rows, k]
+    y2 = r[rows, np.minimum(k + 1, r.shape[1] - 1)]
+    d = y0 - 2 * y1 + y2
+    curved = inner & (d < 0)
+    shift = np.zeros(m_rows)
+    shift[curved] = 0.5 * (y0 - y2)[curved] / d[curved]
+    return k + shift, y1
 
 
 def pick_arrivals(
@@ -128,16 +137,17 @@ def pick_arrivals(
         if not ok:
             return picks, cc, onset / fs
         tmpl = np.mean([segs[j] / (np.abs(segs[j]).max() or 1) for j in ok], axis=0)
-        for j in ok:
-            # search a longer stretch of the trace for the template
-            c = int(round(cur[j]))
-            lo, hi = c - npre - ml, c + npost + ml
-            if lo < 0 or hi > n:
-                continue
-            lag, r = _xcorr_lag(data[lo:hi, j], tmpl)
-            # lag is where the template starts inside [lo, hi); its onset sits npre after that
-            cur[j] = lo + lag + npre
-            cc[j] = r
+        # search a longer stretch of each trace for the template (all stations at once)
+        js = np.array(ok)
+        lo = np.array([int(round(cur[j])) for j in js]) - npre - ml
+        inside = (lo >= 0) & (lo + npre + npost + 2 * ml <= n)
+        js, lo = js[inside], lo[inside]
+        if len(js):
+            seg = data[lo[:, None] + np.arange(npre + npost + 2 * ml), js[:, None]]
+            lag, r = _xcorr_lags(np.asarray(seg, float), tmpl)
+            # lag is where the template starts inside each stretch; its onset sits npre after that
+            cur[js] = lo + lag + npre
+            cc[js] = r
         # do not let picks wander away from the group
         med = np.nanmedian(cur[ok])
         cur = np.where(np.abs(cur - med) > 3 * max_shift * fs, rough, cur)
@@ -205,19 +215,18 @@ def fit_plane_wave(
     rng = np.random.default_rng(seed)
     idx = np.flatnonzero(keep)
     ng = groups.max() + 1
-    res = {"pick": ([], []), "position": ([], [])}
-    for kind in res:
-        for _ in range(n_boot):
-            if kind == "pick":
-                b, Ab = rng.choice(idx, size=len(idx)), A
-            else:
-                b = idx
-                shift = rng.normal(0, pos_sigma, (ng, 2))[groups]
-                Ab = _design(xyz + np.column_stack([shift, np.zeros(len(xyz))]), use_depth)
-            mb = _lstsq(Ab[b], t[b])
-            res[kind][0].append((_baz(mb[1], mb[2]) - baz + 180) % 360 - 180)
-            res[kind][1].append(1 / max(np.hypot(mb[1], mb[2]), 1e-9))
-    sd = {k: (float(np.std(v[0])), float(np.std(np.clip(v[1], 0, 1e6)))) for k, v in res.items()}
+    # all refits at once: same random draws (and order) as one rng call per refit, one batched pseudo-inverse
+    pick_b = rng.choice(idx, size=(n_boot, len(idx)))
+    shift = rng.normal(0, pos_sigma, (n_boot, ng, 2))[:, groups[idx]]  # (n_boot, n_kept, 2)
+    A_pos = np.repeat(A[idx][None], n_boot, axis=0)
+    A_pos[:, :, 1:3] += shift
+    fits = {"pick": (A[pick_b], t[pick_b]), "position": (A_pos, np.broadcast_to(t[idx], (n_boot, len(idx))))}
+    sd = {}
+    for kind, (Ab, tb) in fits.items():
+        mb = (np.linalg.pinv(Ab) @ tb[..., None])[..., 0]
+        dbaz = (np.degrees(np.arctan2(-mb[:, 1], -mb[:, 2])) % 360 - baz + 180) % 360 - 180
+        v = 1 / np.maximum(np.hypot(mb[:, 1], mb[:, 2]), 1e-9)
+        sd[kind] = (float(np.std(dbaz)), float(np.std(np.clip(v, 0, 1e6))))
     out = dict(
         baz=round(baz, 1),
         baz_err=round(float(np.hypot(sd["pick"][0], sd["position"][0])), 1),
@@ -241,15 +250,19 @@ def neighbour_stack(data: np.ndarray, stations: list[dict], half: int = 2) -> np
     Mean of each station with up to `half` neighbours on each side in the same fiber section (stations with data only).
     Stations are ~20 m apart, so ±2 neighbours shift the arrival by ≲ 10 ms at > 4 km/s: much less than a quarter period.
     """
-    out = np.zeros_like(data, dtype=float)
     sec = [s["section"] for s in stations]
     has = [s.get("has_data", True) for s in stations]
+    rows, cols, vals = [], [], []
     for j in range(len(stations)):
         if not has[j]:
             continue
         nb = [k for k in range(max(0, j - half), min(len(stations), j + half + 1)) if sec[k] == sec[j] and has[k]]
-        out[:, j] = data[:, nb].mean(axis=1)
-    return out
+        rows += nb
+        cols += [j] * len(nb)
+        vals += [1 / len(nb)] * len(nb)
+    # column j of the averaging matrix holds 1/len(nb) on its neighbours: one sparse product instead of a column loop
+    w = sparse.csr_matrix((vals, (rows, cols)), shape=(len(stations), len(stations)))
+    return np.asarray(w.T @ np.asarray(data, float).T).T
 
 
 def event_arrivals(stations: list[dict], data: np.ndarray, fs: float, t_hint: float, half: int = 2, pos_sigma: float = 100.0) -> dict:

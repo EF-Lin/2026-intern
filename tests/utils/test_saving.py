@@ -5,7 +5,7 @@ from typing import Optional
 
 import pytest
 
-from src.utils.saving import dicts2csv
+from midas.utils.saving import dicts2csv
 
 
 @pytest.mark.parametrize(

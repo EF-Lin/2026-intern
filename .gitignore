@@ -20,3 +20,8 @@ image/
 picks/
 web/data/
 web/cache/
+
+# packaging
+build/
+dist/
+*.egg-info/

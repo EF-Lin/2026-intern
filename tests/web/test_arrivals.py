@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from src.web.arrivals import event_arrivals, fit_plane_wave, neighbour_stack, pick_arrivals
+from midas.web.arrivals import event_arrivals, fit_plane_wave, neighbour_stack, pick_arrivals
 
 FS = 50.0
 

@@ -5,7 +5,7 @@ By Gemini
 import numpy as np
 import pytest
 
-from src.analysis import CC
+from midas.analysis import CC
 
 
 @pytest.fixture()

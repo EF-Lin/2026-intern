@@ -72,7 +72,7 @@ def fold_legs(down: Patch, up: Patch, *, offset: float = 0.0) -> Patch:
     up : Patch
         Upward leg, dims ``("depth", "time")``, in channel order: the bottom channel (shared with the last
         channel of ``down``) first and the wellhead last. Its depth coordinate only needs the right spacing,
-        e.g. straight from :func:`src.door.transfer`; it is reversed and mapped by :func:`mirror_depth`.
+        e.g. straight from :func:`midas.door.transfer`; it is reversed and mapped by :func:`mirror_depth`.
     offset : float
         Channel shift of the upward leg (positive = deeper), see :func:`leg_shift` to estimate it.
 

@@ -60,10 +60,12 @@ class Search:
 
     def multi_find(self, number: int, count: int) -> list[str]:
         """
-        Return files for channels number, number + 1, ..., number + count (inclusive).
+        Return the files of `count` channels: number, number + 1, ..., number + count - 1.
         Raises FileNotFoundError listing every missing channel.
         """
-        paths = [self._path(n) for n in range(number, number + count + 1)]
+        if count < 1:
+            raise ValueError(f"count must be >= 1, got {count}")
+        paths = [self._path(n) for n in range(number, number + count)]
         missing = [p for p in paths if not os.path.isfile(p)]
         if missing:
             raise FileNotFoundError(f"{len(missing)} file(s) missing in {self.folder}: {[os.path.relpath(p, self.folder) for p in missing]}")

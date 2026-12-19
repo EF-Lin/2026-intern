@@ -1,7 +1,7 @@
 import pandas as pd
 
-from src.plot import plot_hist
-from src.utils import load_config, start_log
+from midas.plot import plot_hist
+from midas.utils import load_config, start_log
 
 if __name__ == "__main__":
     start_log()

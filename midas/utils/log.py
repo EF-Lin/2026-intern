@@ -1,7 +1,7 @@
 """
 Logging setup for entry points (data.py, plot_*_hist.py).
 
-Modules under src/ only do `logger = logging.getLogger(__name__)` and never configure logging themselves;
+Modules under midas/ only do `logger = logging.getLogger(__name__)` and never configure logging themselves;
 the script that runs calls `start_log()` once.
 """
 

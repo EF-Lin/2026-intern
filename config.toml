@@ -1,5 +1,5 @@
 # data.py / plot_*_hist.py 使用的設定
-# 光纖段落以 (起始測站, 測站數) 表示，對應 Search.multi_find(station, n)
+# 光纖段落以 (起始測站, 測站數) 表示，對應 Search.multi_find(station, n) = 測站 station … station + n - 1
 
 [search]
 # 資料放在 data/<日期>/：20260708 (julday 189)、20260728 (julday 209)、20261101 (julday 305)
@@ -25,16 +25,16 @@ times = [
 fk_csv = "asset/20260708/ups.csv"
 
 [segments]
-A = { station = 1208, n = 170 }
-A_up = { station = 1378, n = 170 }  # Hole A 往上段 1378（底部，與 A 共用）–1548（井口）
-B = { station = 650, n = 122 }
+A = { station = 1208, n = 171 }     # Hole A 往下段 1208（井口）–1378（底部）
+A_up = { station = 1378, n = 171 }  # Hole A 往上段 1378（底部，與 A 共用）–1548（井口）
+B = { station = 650, n = 123 }      # Hole B 往下段 650（井口）–772（底部）
 full = { station = 1559, n = 25 }
 N-S = { station = 1559, n = 5 }
 NE-SW = { station = 1564, n = 7 }
 SW-NE = { station = 1571, n = 7 }
 E-W = { station = 1578, n = 6 }
-fk = { station = 1213, n = 165 }
-h5 = { station = 1258, n = 120 }
+fk = { station = 1213, n = 166 }    # 1213–1378
+h5 = { station = 1258, n = 121 }    # 1258–1378
 
 [draw]
 station = 1559
@@ -97,10 +97,10 @@ events = []          # 另外要存波形的事件（UTC）；15:47:32 與 ups.c
 events_csv = "asset/20260708/ups.csv"  # 再加入此表 Time 欄的事件（UTC）；留空則不用
 main_shock = "2026-07-08T15:47:28"  # 網頁以橘色標記的主震（須在上面的事件中）；留空則不標
 counts_to_strain_rate = 0  # counts → ε/s 換算係數；0 = 未知，網頁以 counts 標示
-workers = 6          # web_day 同時處理幾個通道檔（每個約 300 MB 記憶體）
+workers = 0          # web_day 同時處理幾個通道檔（每個約 500 MB 記憶體）；0 = 自動：用 3/4 的 CPU（留給別人，midas/utils/cpus.py CPU_SHARE），並依可用記憶體減少
 cache = "web/cache"  # web_day 的中間結果（float16 RMS + 壓縮事件波形，0708 約 150–200 MB）；留空則每次全部重算
 
-[web.arrivals]       # 事件初達時間 + 平面波擬合（src/web/arrivals.py），結果寫進 meta.json events[k].arrivals
+[web.arrivals]       # 事件初達時間 + 平面波擬合（midas/web/arrivals.py），結果寫進 meta.json events[k].arrivals
                      # 真實資料：挑時與擬合在 100 Hz 原始取樣（濾波後）上做，之後才降到 event_fs 存波形；demo 只有 50 Hz
 half = 2             # 挑時前先把每個站點與同段光纖前後各幾個站點平均（提高訊噪比）
 pos_sigma = 100      # 通道位置不確定度 (m)，用來估計方位角的 ± 值
@@ -124,6 +124,7 @@ station_a = 1333
 station_b = 772
 start = 500
 cut = 2
+pad = 30  # 前後多切的秒數，濾波後再切回 ±cut 秒（與 [fk] 相同）
 output = "image/data.csv"
 
 [hist]

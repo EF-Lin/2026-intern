@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from dascore import Patch
 
-from src.analysis import separate_updown
+from midas.analysis import separate_updown
 
 DT = 0.01  # s
 DX = 4.0  # m
@@ -81,7 +81,7 @@ def test_v_max_removes_common_mode():
 
 @pytest.mark.parametrize("v_taper", [None, 10000.0, 3000.0])
 def test_mask_split_sums_to_one(v_taper):
-    from src.analysis.updown import _fk_masks
+    from midas.analysis.updown import _fk_masks
 
     up, down = _fk_masks(64, 32, DT, DX, v_taper=v_taper)
     np.testing.assert_allclose(up + down, 1.0)
@@ -89,7 +89,7 @@ def test_mask_split_sums_to_one(v_taper):
 
 
 def test_wedge_taper_is_smooth():
-    from src.analysis.updown import _fk_masks
+    from midas.analysis.updown import _fk_masks
 
     up, down = _fk_masks(256, 128, DT, DX, v_max=8000.0, taper=0.2)
     keep = up + down
@@ -102,7 +102,7 @@ def test_fk_plot_draws_velocity_lines():
     import matplotlib
 
     matplotlib.use("Agg")
-    from src.plot import Folk
+    from midas.plot import Folk
 
     depth = np.arange(100) * DX
     up, down = _waves(depth)

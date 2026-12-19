@@ -1,9 +1,9 @@
 import numpy as np
 from tqdm import tqdm
 
-from src.door import Search, load_h5, load_mini, save, transfer
-from src.plot import Fall, Finger, Water
-from src.utils import timer
+from midas.door import Search, load_h5, load_mini, save, transfer
+from midas.plot import Fall, Finger, Water
+from midas.utils import timer
 
 se = Search(folder="folder")
 times = ["2026-07-08T15:47:32"]
@@ -36,7 +36,7 @@ def mini_2_h5():
 
 @timer
 def pn():
-    from src.analysis import Phase
+    from midas.analysis import Phase
 
     data = load_h5("2026-07-08T154732.h5")
     phase = Phase()

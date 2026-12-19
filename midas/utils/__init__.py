@@ -1,4 +1,5 @@
 from .config import load_config
+from .cpus import usable_cpus
 from .convert import nptime_range_convt, obtime_range_convt
 from .figtools import patch2figdata, tr2array
 from .folder import check_file, mkdir, random_mkdir
@@ -18,5 +19,6 @@ __all__ = [
     "dicts2csv",
     "load_config",
     "start_log",
+    "usable_cpus",
 ]
 

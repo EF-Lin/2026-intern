@@ -7,10 +7,10 @@ from pathlib import Path
 import numpy as np
 from tqdm import tqdm
 
-from src.analysis import CC, fold_legs, leg_shift, separate_updown
-from src.door import Search, load_csv, load_h5, load_mini, save, transfer
-from src.plot import Fall, Finger, Folk, Water, Wiggle
-from src.utils import dicts2csv, load_config, start_log, timer
+from midas.analysis import CC, fold_legs, leg_shift, separate_updown
+from midas.door import Search, load_csv, load_h5, load_mini, save, transfer
+from midas.plot import Fall, Finger, Folk, Water, Wiggle
+from midas.utils import dicts2csv, load_config, start_log, timer
 
 logger = logging.getLogger("data")
 
@@ -50,7 +50,7 @@ def mini_2_h5():
 
 @timer
 def pn():
-    from src.analysis import Phase
+    from midas.analysis import Phase
 
     data = load_h5(cfg["pn"]["h5"])
     picks = Phase().run_patch(data).save()
@@ -82,8 +82,9 @@ def compareAB():
 
     for i in tqdm(fk_times):
         t = np.datetime64(i["Time"])
-        wa1 = Water(pa1).cut((t, c["cut"])).process()
-        wa2 = Water(pa2).cut((t, c["cut"])).process()
+        # 多切 pad 秒再濾波，最後切回 ±cut 秒：濾波的邊界效應落在窗外（先切再濾會改變 lag）
+        wa1 = Water(pa1).cut((t, c["cut"] + c["pad"])).process().cut((t, c["cut"]))
+        wa2 = Water(pa2).cut((t, c["cut"] + c["pad"])).process().cut((t, c["cut"]))
 
         ret = CC(wa1.pa.data, [wa2.pa.data]).calculate().pick()
         logger.info("%s CC: %s", i["Time"], ret)
@@ -172,7 +173,7 @@ def _web_info(c: dict, origin: tuple[float, float], demo: bool) -> dict:
 @timer
 def web_demo():
     """合成一整天的假資料（不讀 MiniSEED），輸出成網站格式到 web/data/demo/。"""
-    from src.web import build_stations, fiber_lines, load_sections, make_demo, write_day
+    from midas.web import build_stations, fiber_lines, load_sections, make_demo, write_day
 
     c, d = cfg["web"], cfg["web"]["demo"]
     sections, origin = load_sections(c["geometry"], leg_offset=c["leg_offset"])
@@ -194,9 +195,9 @@ def web_day(folder: str | None = None):
     慢的部分（讀檔 + 濾波）存在 [web] cache/<day>/：第一次整天跑一次（約 5 分鐘），之後只算缺的事件窗，
     改主震 / 色階 / 挑時設定只需數秒。
     """
-    from src.web import build_stations, fiber_lines, load_sections, write_day
-    from src.web.cache import DayCache
-    from src.web.real import build_day
+    from midas.web import build_stations, fiber_lines, load_sections, write_day
+    from midas.web.cache import DayCache
+    from midas.web.real import build_day
 
     c = cfg["web"]
     s = Search(folder=folder or cfg["search"]["folder"], filename=cfg["search"].get("filename"), year=cfg["search"].get("year", 2026), julday=cfg["search"].get("julday", 189))
@@ -210,7 +211,7 @@ def web_day(folder: str | None = None):
     times = sorted(set(times), key=np.datetime64)  # time order (E1, E2, … on the page)
     logger.info("%d events", len(times))
     cache = DayCache(Path(c["cache"]) / c["day"], day_start=start, frequency=c["frequency"], stations=stations, channels=paths, half=c["event_half"]) if c.get("cache") else None
-    log_rms, events = build_day(paths, stations, start, c["frequency"], times, c["event_half"], c["event_fs"], workers=c.get("workers", 6), cache=cache)
+    log_rms, events = build_day(paths, stations, start, c["frequency"], times, c["event_half"], c["event_fs"], workers=c.get("workers", 0), cache=cache)
     for ev in events:
         if np.datetime64(ev["time"]) == np.datetime64(c.get("main_shock") or "NaT"):
             ev["label"] = "main shock"

@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from dascore import Patch
 
-from src.utils import check_file, mkdir
+from midas.utils import check_file, mkdir
 
 
 def single_wiggle(

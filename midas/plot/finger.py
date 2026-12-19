@@ -11,7 +11,8 @@ from obspy import Stream, Trace, UTCDateTime
 from PIL import Image
 from tqdm import tqdm
 
-from src.utils import check_file, mkdir, obtime_range_convt, tr2array
+from midas.analysis.filter import bandpass
+from midas.utils import check_file, mkdir, obtime_range_convt, tr2array
 
 
 def single_wave(
@@ -99,7 +100,8 @@ class Finger:
         self.st.detrend("demean")
         self.st.detrend("linear")
         self.st.taper(max_percentage=0.05, type="hann")
-        self.st.filter("bandpass", freqmin=frequency[0], freqmax=frequency[1])
+        for tr in self.st:  # zero phase like Water / web (obspy's default filter is causal: arrivals ~20 ms late)
+            tr.data = bandpass(tr.data.astype(np.float64), tr.stats.sampling_rate, frequency)
         return self
 
     def cut(self) -> Self:

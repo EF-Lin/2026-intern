@@ -3,8 +3,8 @@ import json
 import numpy as np
 import pytest
 
-from src.web import build_stations, fiber_lines, load_sections, make_demo, write_day
-from src.web.store import SECONDS_PER_DAY, quantise
+from midas.web import build_stations, fiber_lines, load_sections, make_demo, write_day
+from midas.web.store import SECONDS_PER_DAY, quantise
 
 GEOMETRY = """# comment lines are skipped
 section,leg,stations,approx,channel,lat,lon,depth,label

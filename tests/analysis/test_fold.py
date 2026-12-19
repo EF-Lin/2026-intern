@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from dascore import Patch
 
-from src.analysis import fold_legs, leg_shift, mirror_depth
+from midas.analysis import fold_legs, leg_shift, mirror_depth
 
 DT = 0.01  # s
 DX = 4.0  # m

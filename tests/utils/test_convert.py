@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from obspy import UTCDateTime
 
-from src.utils.convert import nptime_range_convt, obtime_range_convt
+from midas.utils.convert import nptime_range_convt, obtime_range_convt
 
 
 @pytest.mark.parametrize(

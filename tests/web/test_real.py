@@ -1,8 +1,10 @@
+import os
+
 import numpy as np
 import pytest
 import obspy
 
-from src.web.real import FS, process_channel
+from midas.web.real import FS, process_channel
 
 DAY = "2026-07-08T00:00:00"
 
@@ -54,7 +56,7 @@ def _day_file(tmp_path, name="ch", seed=0):
 
 
 def test_window_read_matches_full_day(tmp_path):
-    from src.web.real import process_window
+    from midas.web.real import process_window
 
     path = _day_file(tmp_path)
     _, full = process_channel(path, DAY, (1, 20), [(49_990, 20)])
@@ -64,7 +66,7 @@ def test_window_read_matches_full_day(tmp_path):
 
 
 def test_cache_invalidation(tmp_path):
-    from src.web.cache import DayCache
+    from midas.web.cache import DayCache
 
     st = [{"channels": [1, 2]}]
     kw = dict(day_start=DAY, frequency=(1, 20), stations=st, channels=[1, 2], half=15)
@@ -80,8 +82,8 @@ def test_cache_invalidation(tmp_path):
 
 
 def test_build_day_uses_cache(tmp_path, monkeypatch):
-    import src.web.real as real
-    from src.web.cache import DayCache
+    import midas.web.real as real
+    from midas.web.cache import DayCache
 
     paths = {1: _day_file(tmp_path, "a", 1), 2: _day_file(tmp_path, "b", 2)}
     st = [{"channels": [1, 2], "section": "S"}]
@@ -96,3 +98,17 @@ def test_build_day_uses_cache(tmp_path, monkeypatch):
     log2, ev2 = real.build_day(paths, st, DAY, (1, 20), ev, 15, workers=1, cache=make(15))
     np.testing.assert_allclose(log2, log1, rtol=2e-3, equal_nan=True)  # float16
     np.testing.assert_allclose(ev2[0]["pick"]["data"], ev1[0]["pick"]["data"], rtol=1e-6)
+
+
+def test_auto_workers(monkeypatch):
+    from midas.web import real
+
+    monkeypatch.setattr(real, "_available_memory", lambda: 64e9)
+    assert 1 <= real.auto_workers() <= (os.cpu_count() or 1)
+    assert real.auto_workers(n_jobs=2) <= 2
+    monkeypatch.setattr(real, "_available_memory", lambda: 1.2e9)  # memory for 2 workers of 500 MB
+    assert real.auto_workers(per_worker=500e6) <= 2
+    monkeypatch.setattr(real, "_available_memory", lambda: 1e6)  # never below one
+    assert real.auto_workers() == 1
+    monkeypatch.setattr(real, "_available_memory", lambda: None)  # unknown memory: CPUs only
+    assert real.auto_workers() >= 1

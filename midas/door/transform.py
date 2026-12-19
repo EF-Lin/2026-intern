@@ -5,7 +5,7 @@ import numpy as np
 from dascore import Patch, write
 from obspy import Stream
 
-from src.utils import check_file
+from midas.utils import check_file
 
 
 def transfer(

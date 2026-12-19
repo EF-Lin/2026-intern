@@ -17,9 +17,17 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# PhaseNet-DAS (src.analysis.Phase) 需要 DAS_ML，該套件不在 PyPI，
+# PhaseNet-DAS (midas.analysis.Phase) 需要 DAS_ML，該套件不在 PyPI，
 # 請依 Phasenet-DAS_TCOC 的說明另外安裝並放到 Python path 上。
 phasenet = []
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+# only the midas package; data.py, example.py, plot_*_hist.py are scripts run from the repo root
+include = ["midas*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
