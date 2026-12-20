@@ -1,4 +1,4 @@
-# CLAUDE.md
+# AGENTS.md
 
 ## Session workflow
 Three files carry state between sessions; read them before work, update them before ending.

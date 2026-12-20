@@ -4,7 +4,7 @@ A project aim to process DAS (Distributed Acoustic Sensing, 分散式光纖聲�
 ## Features
 - Read MiniSEED data, transform to HDF5
 - Wave and waterfall plot
-- GIF images of waterfall and wave
+- GIF animation of the waterfall
 - Analyze data by PhaseNet DAS or Cross Correlation
 - Separate up-going and down-going waves of borehole fiber (f-k filter), with waterfall, f-k and wiggle plots
 - Web viewer: a whole day of MiDAS on the 3D fiber route, with timeline playback, waterfalls and event views
@@ -40,20 +40,14 @@ se = Search(folder="data/20260708")  # the YYYYMMDD folder name gives the day (o
 fi = Finger(load_mini(se.find(1559))).process()
 fi.set_time_range("2026-07-08T15:47:32").focus_save()
 
-# event window: read ±10 s plus 30 s padding, filter, then cut back to ±10 s (filter edges fall outside)
+# event window: read ±10 s plus 30 s padding, filter, then cut back to ±10 s (filter edges fall outside).
+# Records outside the window are skipped, so all channels of one event fit in memory; when the same channels
+# are cut at many times (e.g. compareAB), reading the whole day once is faster.
 t = "2026-07-08T15:47:32"
 pa, stations = transfer(load_mini(se.multi_find(1578, 6), (t, 10), pad=30), start=20)
 wa = Water(pa).process().cut((t, 10))
 Fall(wa.pa).set_plot(yname="distance").waterfall_save()
 ```
-
-Read only a time window (records outside it are skipped, so all channels of one event fit in memory).
-Use `pad` so that taper / filter edge effects fall outside the window, then cut back after processing:
-```python
-st = load_mini(se.multi_find(1578, 6), ("2026-07-08T15:47:32", 10), pad=30)
-wa = Water(transfer(st, start=20)[0]).process().cut(("2026-07-08T15:47:32", 10))
-```
-When the same channels are cut at many times (e.g. `compareAB`), reading the whole day once is faster.
 
 Up-going / down-going waves in a borehole (Hole A downward leg: channels 1208–1378).
 Separate on the padded window, then cut, so edge effects of the f-k filter fall outside the figure:
@@ -62,7 +56,7 @@ from midas.analysis import separate_updown
 from midas.plot import Folk, Wiggle
 
 t, r = "2026-07-08T15:47:32", ("2026-07-08T15:47:32", 2)
-pa, _ = transfer(load_mini(se.multi_find(1208, 170), r, pad=30), start=0)
+pa, _ = transfer(load_mini(se.multi_find(1208, 171), r, pad=30), start=0)
 full = Water(pa).process().pa
 up, down = separate_updown(full, v_min=500, v_max=8000)  # drop |v| < 500 m/s and |v| > 8000 m/s
 raw, up, down = (Water(p).cut(r).pa for p in (full, up, down))
