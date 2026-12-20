@@ -6,6 +6,7 @@
 - Feature: <feature_list.json id, or "none">
 - Updated: YYYY-MM-DD
 - Owner: <session or person working on it now, or "free">
+- Author: <who wrote the plan: a person's name, or the model, e.g. "Claude（Opus 5.5）, EFLin">
 
 ## Goal
 What should be true when this is done, and how to check it (a command, a figure, a test).

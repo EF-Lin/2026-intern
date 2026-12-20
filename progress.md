@@ -5,14 +5,15 @@ Keep entries short; details belong in commit messages and AGENTS.md.
 
 ## 2026-12-19: architecture group C (review C10–C13)
 - C10 `test-plot-coverage`: tests/plot/, tests/utils/test_figtools.py, tests/conftest.py (Agg); search tests → tests/door/ and use data/20260708 (they looked for data_100Hz and always skipped). C11 `lint-clean`: ruff dev dependency, `ruff check .` clean, init.sh runs it. C12 `example-runs`: example.py rewritten, runs. C13 `phase-save-path`: Phase.save returns the path. README `[search]` archive note fixed (date, not year/julday).
-- State: `uv run pytest` 148 passed, 0 skipped; init.sh OK. Not committed (user commits B + C). Next: user commits, then other branches sync (prompt given in chat).
+- State: `uv run pytest` 148 passed, 0 skipped; init.sh OK. Committed with group B as 03b2298 (+ the next commit: this log, plans/TEMPLATE.md / AGENTS.md `Author`). Not pushed.
+- Other branches must merge master and only resolve conflicts (user's instruction: no test run): `claude/fervent-colden-d37fe6` is still at 17df9f5; `claude/midas-fiber-visualization-8fcd53`, `das-as-a-whole`, `noise-filtering` are at 03b2298. Conflict hints: data.py tasks → `midas/tasks.py` (`@task`); Water → `midas.analysis`; removed keys `[search] year/julday`, `[updown]/[web] frequency` (→ `[processing] frequency`), `[web] day`, `[web] main_shock`, `[hist] highlight_time` must not come back; `midas/web/real.py` import order and `arrivals.py` method string (split, same text) changed: keep both sides; tests/load → tests/door.
 
 ## 2026-12-19: architecture group B (plans/2026-12-19-structure-b.md, done)
-- data.py, plot_*_hist.py and the empty __main__.py removed; tasks in `midas/tasks.py`, run as `uv run midas <task>` (`midas/__main__.py`, `[project.scripts]`). Water → `midas/analysis/water.py`; plot helpers `midas/plot/common.py`, plot_hist style scoped; `[search]` day from folder name / date, `[processing] frequency`, web day = search date; `midas.utils.time_range`. Outputs byte-identical to 17df9f5 (see plan). Not committed.
+- data.py, plot_*_hist.py and the empty __main__.py removed; tasks in `midas/tasks.py`, run as `uv run midas <task>` (`midas/__main__.py`, `[project.scripts]`). Water → `midas/analysis/water.py`; plot helpers `midas/plot/common.py`, plot_hist style scoped; `[search]` day from folder name / date, `[processing] frequency`, web day = search date; `midas.utils.time_range`. Outputs byte-identical to 17df9f5 (see plan). Commit 03b2298.
 - Fixed on the way: Tk crash from threaded load_mini after a figure (perf-speedup regression).
 - feature_list: step commands now `uv run midas …` (user asked to drop data.py); entries cli-tasks, proc-water-module, plot-shared-helpers, config-single-source, utils-time-range pass.
 - Main shock: one setting `[events] main` = 15:47:32 (user's choice); `[web] main_shock`, `[hist] highlight_time` removed; web label / hist highlight use `near_time` (±5 s).
-- State: `uv run pytest` 125 passed, 6 skipped. User commits group B. Open: group C; other branches sync after the commit.
+- State: `uv run pytest` 125 passed, 6 skipped at the end of B; group C followed in the same commit (entry above).
 
 ## 2026-12-19: architecture review, group A fixes
 - Review findings A1–A4 (correctness), B5–B9 (structure), C10–C13 (quality) were given to the user in chat; A1–A3 fixed (commit 17df9f5):

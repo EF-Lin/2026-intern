@@ -10,7 +10,7 @@ Three files carry state between sessions; read them before work, update them bef
   - New work: add an entry with `passes: false` first. Work on one entry at a time.
   - A regression flips `passes` back to `false` with a note.
 - `progress.md`: newest session first; date, what changed (commit hashes), test status, open entries, next step. A few lines, no duplication of AGENTS.md or commit messages.
-- `plans/`: one Markdown file per plan or experiment, `plans/YYYY-MM-DD-<slug>.md`, copied from `plans/TEMPLATE.md` (header: Status `draft` / `active` / `done` / `abandoned`, Feature id, Updated, Owner; then Goal, Approach, Tried, Open questions).
+- `plans/`: one Markdown file per plan or experiment, `plans/YYYY-MM-DD-<slug>.md`, copied from `plans/TEMPLATE.md` (header: Status `draft` / `active` / `done` / `abandoned`, Feature id, Updated, Owner, Author (who wrote it: a person, or the model and the person); then Goal, Approach, Tried, Open questions).
   - Write a plan before multi-session or exploratory work; small fixes need none. Link it from the feature entry (`"plan": "plans/…md"`).
   - Before changing a plan someone else owns, read it whole; update `Updated` and `Owner`, add to `Tried` (newest first) instead of rewriting history, and keep failed attempts with the reason.
   - Never delete a plan: set Status to `done` or `abandoned` with a one-line reason. Plans are committed (other worktrees and sessions read them), with the user's OK like any commit.
