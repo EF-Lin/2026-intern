@@ -1,7 +1,7 @@
 # AGENTS.md
 
 ## Session workflow
-Three files carry state between sessions; read them before work, update them before ending.
+`progress.md`, `feature_list.json` and `plans/` carry state between sessions. In a session that changes code or works on a feature / plan, read them before work and update them before ending; questions, explanations and docs-only edits leave them unchanged.
 - Start, only when the session will change code or work on a feature / plan: `bash init.sh` (uv sync, pytest, `ruff check`, `node --check` of `web/js/`, local data present, open features and plans, git status; ~10 s, starts no server, writes nothing in the repo). Then read the top entry of `progress.md` and the `passes: false` entries of `feature_list.json`. If init.sh fails, fix or report that first.
   Skip it for questions, explanations and docs-only edits; run it anyway when the user asks or the last `progress.md` entry reports a failure.
 - `feature_list.json`: one entry per feature or known defect (`id`, `category`, `description`, `steps`, `needs`, `passes`, `verified`, `notes`, optional `plan`).
@@ -15,7 +15,7 @@ Three files carry state between sessions; read them before work, update them bef
   - Before changing a plan someone else owns, read it whole; update `Updated` and `Owner`, add to `Tried` (newest first) instead of rewriting history, and keep failed attempts with the reason.
   - Never delete a plan: set Status to `done` or `abandoned` with a one-line reason. Plans are committed (other worktrees and sessions read them), with the user's OK like any commit.
   - `progress.md` only names which plan moved; the details live in the plan.
-- End of session: update both files (and any plan you worked on), leave `uv run pytest` passing (or say why not in `progress.md`). Committing still needs the user's OK.
+- End of a session that changed code or worked on a feature / plan: update `progress.md` and `feature_list.json` (and any plan you worked on), leave `uv run pytest` passing (or say why not in `progress.md`). Committing still needs the user's OK.
 
 ## Project map
 DAS (MiDAS fiber) processing: MiniSEED → dascore `Patch` (dims `depth`, `time`) → filter / analyze → figures & CSV.
@@ -72,7 +72,7 @@ st = load_mini(paths, time=None, pad=0.0)            # obspy Stream; time = (t, 
 pa, (first, last) = transfer(st, spacing=4.0, start=0.0)  # Patch dims (depth, time); trims st in place
 Water(pa).process(taper=0.01, frequency=(1, 20)).cut((t, s)).pa   # demean, detrend, taper, bandpass
 Fall(pa | [pa, ...]).set_plot(figsize=(24, 6), title=, scale=0.95 | (lo, hi), yname="depth").waterfall_save(filename=)  # also .gif()
-Folk(pa | [...]).set_plot(v_lines={"label": v}).fk_save(filename=)  # .info = peak f / k / v_ap
+Folk(pa | [...]).set_plot(v_lines={"label": v}).fk_save(filename=)  # .info = list, one dict per panel: `v_ap`, `peak_f`, `peak_k`
 Wiggle([...]).set_plot(every=4, gain=, per_trace=, color=, t0=).wiggle_save(filename=)
 Finger(st).process().set_time_range(t, d=10).focus_save()           # single-channel traces (obspy)
 up, down = separate_updown(pa, v_min=None, v_max=None, v_taper=10000, taper=0.2)
@@ -114,7 +114,7 @@ Run:
 - Serve: `uv run python -m http.server 8765 -d web` → `http://localhost:8765/?day=20260708` (`.claude/launch.json` "web"). `?day=demo` = synthetic data from `uv run midas web_demo`.
 
 Export (`web_day`):
-- Slow part (read + filter every channel file) is cached in `web/cache/<day>/`: float16 log10 station RMS + compressed float32 100 Hz event windows. First run ~5 min for 0708 (1524 channels, 6 workers; faster since perf-speedup, `[web] workers = 0` = auto: 3/4 of the CPUs (`midas/utils/cpus.py` `CPU_SHARE`), fewer if memory is short); later runs ~10 s; a new event ~25 s (reads only its window ± 30 s pad). The cache drops itself when the band, station grouping, available channels or day change, and drops only the event windows when `event_half` changes. Always go through the cache.
+- Slow part (read + filter every channel file) is cached in `web/cache/<day>/`: float16 log10 station RMS + compressed float32 100 Hz event windows. First run for 0708 (1524 channels, 6 workers): estimated ~1.5 min, not measured (`[web] workers = 0` = auto: 3/4 of the CPUs (`midas/utils/cpus.py` `CPU_SHARE`), fewer if memory is short); later runs ~10 s; a new event ~25 s (reads only its window ± 30 s pad). The cache drops itself when the band, station grouping, available channels or day change, and drops only the event windows when `event_half` changes. Always go through the cache.
 - Events = `[web] events` + `events_csv` (0708: the 56 events of `asset/20260708/ups.csv`), ±`event_half` = 15 s. The main shock is `[events] main` (15:47:32 UTC, the only place it is set); the nearest event within ±5 s (`midas.utils.near_time`, `MAIN_TOL`) is drawn orange (0708: the ups.csv event at 15:47:28). `hist_*` highlights its row the same way.
 - First-arrival picks + plane-wave fit (`[web.arrivals]`, `midas/web/arrivals.py`) run on the 100 Hz traces; the site stores 50 Hz int16. Changing them needs no MiniSEED read. The direction is not reliable yet: the 0708 main-shock first pick is pulled early by a zero-moveout instrument spike on the whole fiber at 15:47:20 UTC (not fixed), and surface picks scatter by hundreds of ms; once picks are fixed, the ±100 m channel positions become the limit.
 

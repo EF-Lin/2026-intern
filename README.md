@@ -99,7 +99,7 @@ uv run python -m http.server 8765 -d web         # then open http://localhost:87
 - Event views: envelope (SNR vs each station's noise) or signed amplitude, each with its own scale (SNR / counts; all stations / per fiber section) in the settings panel; a zoom waterfall with a choice of sections; first-arrival picks with a plane-wave fit (back-azimuth, apparent velocity) computed on the 100 Hz data. The direction estimate is not reliable yet (pick errors and channel positions).
 - The main shock (`[events] main`; the nearest event within ±5 s) is marked orange.
 - Save the 3D view as a PNG (save PNG button, with colorbar, units, UTC+8 time and event).
-- The slow part (reading + filtering every channel) is cached in `web/cache/<day>/` (about 250 MB): the first run takes about 5 minutes, later runs about 10 s, and adding one event about 25 s.
+- The slow part (reading + filtering every channel) is cached in `web/cache/<day>/` (about 250 MB): the first run takes an estimated 1.5 minutes (not measured), later runs about 10 s, and adding one event about 25 s.
 - The fiber route and channel positions come from `asset/fiber_geometry.csv` (built from the KMZ; edit it to correct positions).
 - `uv run midas web_demo` writes a synthetic day (`?day=demo`) without reading any MiniSEED.
 

@@ -29,7 +29,7 @@ def single_fk(
     Returns
     -------
     ax : plt.Axes
-    info : dict  {"v_app", "peak_f", "peak_k", "power_spectrum", "f_axis", "k_axis"}
+    info : dict  {"v_ap", "peak_f", "peak_k"}
     """
     # Ensure (time, depth) orientation
     if pa.dims == ("depth", "time"):
