@@ -4,6 +4,7 @@
 Everything about this project is in the main folder (the first line of `git worktree list`, branch `master`). Do not start a second research folder or paper folder anywhere else.
 - **Research** (plan, report, scripts, results, figures): `research/<YYYY-MM-DD-topic>/`, one folder per question. Read `research/README.md` first; a new study starts with its `plan.md`.
 - **Papers and paper notes**: `research/papers/`, through the `paper-library` skill.
+- **Documents about the website**: `docs/` (local only): `web_technical_manual.md` for its users, `fiber-viewer-integration.md` = proposal to Charlie for the daily run (draft).
 - **Plans for the code**: `plans/`. **Raw data** (`data/`, `asset/`): read only.
 - Research needs no branch: work in the main folder on `master` and write only in your own study folder, so several sessions can run at the same time. Open a branch only to change `midas/`, `web/` or other tracked code, merge it back soon and delete it.
 - In another worktree `research/` does not exist: read and write it in the main folder, never create one there.
