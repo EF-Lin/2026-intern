@@ -110,19 +110,22 @@ export function envNorm(e, s, t) { // [0,1] over the color range, with an option
   }
   return Math.max(0, Math.min(1, best));
 }
-// ---------- arrival times (events[k].arrivals, written by src/web/arrivals.py) ----------
+// ---------- arrival times (events[k].arrivals, written by midas/web/arrivals.py) ----------
 export const arrivalsOn = (e) => S.arrivals && e && e.arrivals;
-export function arrivalMax(e) { // colour range: latest pick that the plane-wave fit kept
-  if (e._arrMax !== undefined) return e._arrMax;
-  const out = new Set(e.arrivals.outlier || []);
-  let mx = 0;
-  e.arrivals.rel_ms.forEach((v, i) => { if (v !== null && !out.has(i) && v > mx) mx = v; });
-  return (e._arrMax = Math.max(mx, 1));
+// only the picks the plane-wave fit used are shown: stations outside fit_stations / vertical_stations and
+// trimmed outliers get null. rel = ms after the earliest used pick, first = that pick (s after the window start)
+export function arrivalUsed(e) {
+  if (e._arrUsed) return e._arrUsed;
+  const a = e.arrivals, out = new Set(a.outlier || []), fit = a.fit_stations ? new Set([...a.fit_stations, ...(a.vertical_stations || [])]) : null;
+  const raw = a.rel_ms.map((v, i) => (v === null || out.has(i) || (fit && !fit.has(i)) ? null : v));
+  const vs = raw.filter((v) => v !== null), mn = vs.length ? Math.min(...vs) : 0;
+  return (e._arrUsed = { rel: raw.map((v) => (v === null ? null : v - mn)), first: a.first + mn / 1000, max: Math.max(1, ...vs.map((v) => v - mn)) });
 }
+export const arrivalMax = (e) => arrivalUsed(e).max; // colour range: latest used pick
 export function stationRGB(s, t, e = activeEvent(t)) { // e: the event at t, passed in when coloring every station
   const st = S.meta.stations[s];
   if (!st.has_data) return NO_DATA;
-  if (e && e.data && arrivalsOn(e)) { const v = e.arrivals.rel_ms[s]; return v === null ? NO_DATA : seqRGB(v / arrivalMax(e)); }
+  if (e && e.data && arrivalsOn(e)) { const u = arrivalUsed(e), v = u.rel[s]; return v === null ? NO_DATA : seqRGB(v / u.max); }
   if (e && e.data && S.evmode === "envelope" && ensureEnvelope(e)) return rmsRGB(envNorm(e, s, t));
   if (e && e.data) return sigRGB(Math.max(-1, Math.min(1, eventValue(e, s, t) / (signedClip(e, s) * S.k / S.gain))));
   const q = hourQ(t, s);

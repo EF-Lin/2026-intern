@@ -15,6 +15,7 @@ export const camera = new THREE.PerspectiveCamera(40, 1, 1, 50000);
 export const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = false;
 export let lineMats = [], world = null, points = null, marker = null, markerLabel = null, markerFor = null, home = null;
+export let anchorPts = null, anchorIdx = [], anchorSurf = 0; // surveyed anchor stations, drawn large while arrival times are shown
 
 export const toV = (x, y, depth) => new THREE.Vector3(x, -depth * S.exag, -y);
 
@@ -59,6 +60,19 @@ export function buildScene() {
   g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(S.nst * 3), 3));
   points = new THREE.Points(g, new THREE.PointsMaterial({ size: 8, sizeAttenuation: false, vertexColors: true }));
   points.renderOrder = 2; world.add(points);
+  // anchor stations: a black ring (bigger black point) under a big colored point, on top of the normal points
+  // surface anchors first: the hole-bottom ones are left out (drawRange) when the fit falls back to surface anchors
+  anchorIdx = m.stations.flatMap((s, i) => (s.anchor ? [i] : [])).sort((a, b) => (m.stations[a].anchor.depth > 0) - (m.stations[b].anchor.depth > 0));
+  anchorSurf = anchorIdx.filter((i) => !(m.stations[i].anchor.depth > 0)).length;
+  const ap = new Float32Array(anchorIdx.length * 3);
+  anchorIdx.forEach((i, k) => ap.set(pos.subarray(i * 3, i * 3 + 3), k * 3));
+  const ag = new THREE.BufferGeometry();
+  ag.setAttribute("position", new THREE.BufferAttribute(ap, 3));
+  ag.setAttribute("color", new THREE.BufferAttribute(new Float32Array(anchorIdx.length * 3), 3));
+  const ring = new THREE.Points(ag, new THREE.PointsMaterial({ size: 22, sizeAttenuation: false, color: 0x000000, depthTest: false }));
+  const fill = new THREE.Points(ag, new THREE.PointsMaterial({ size: 16, sizeAttenuation: false, vertexColors: true, depthTest: false }));
+  ring.renderOrder = 3; fill.renderOrder = 4;
+  anchorPts = new THREE.Group(); anchorPts.add(ring, fill); anchorPts.visible = false; world.add(anchorPts);
   // selected station: hollow black square drawn on top of everything + a label to its right
   const rc = document.createElement("canvas"); rc.width = rc.height = 64;
   const rg = rc.getContext("2d"); rg.strokeStyle = "#000"; rg.lineWidth = 8; rg.strokeRect(4, 4, 56, 56);
@@ -120,25 +134,41 @@ renderer.domElement.addEventListener("pointermove", (e) => {
 });
 renderer.domElement.addEventListener("pointerleave", () => $("tooltip").hidden = true);
 
-// direction arrow on the ground plane: from the array centre toward where the wave comes from, with ±1σ wedge
+// direction arrow: from the array centre toward where the wave comes from, tilted down by the incidence angle when the
+// fit has one (drawn with the same depth exaggeration as the holes, so it lines up with them), with a ±1σ azimuth wedge
 export let arrow = null, arrowFor = undefined;
 export function updateArrow(e) {
   if (arrow) { world.remove(arrow); arrow = null; }
   arrowFor = e;
   if (!e || !e.arrivals || e.arrivals.baz === undefined) return;
   const a = e.arrivals, c = home.c, L = home.r * 0.3, y = 2;
-  const dirOf = (deg) => { const b = deg * Math.PI / 180; return new THREE.Vector3(Math.sin(b), 0, -Math.cos(b)); };
-  const o = new THREE.Vector3(c.x, y, c.z);
+  const inc = typeof a.incidence === "number" ? a.incidence : 90; // degrees from vertical; 90 = along the ground
+  const dirOf = (deg) => { // unit vector toward the source: azimuth deg, down by the incidence (scene axes: x east, y up, z south)
+    const b = deg * Math.PI / 180, i = inc * Math.PI / 180;
+    return new THREE.Vector3(Math.sin(i) * Math.sin(b), -Math.cos(i) * S.exag, -Math.sin(i) * Math.cos(b)).normalize();
+  };
+  const o = new THREE.Vector3(c.x, y, c.z), d = dirOf(a.baz);
   arrow = new THREE.Group();
-  arrow.add(new THREE.ArrowHelper(dirOf(a.baz), o, L, 0x000000, L * 0.12, L * 0.06));
+  const mat = new THREE.MeshBasicMaterial({ color: 0x000000 }), head = L * 0.12, rad = L * 0.012;
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, L - head, 12), mat);
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(rad * 4, head, 16), mat);
+  const up = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); // both meshes are built along +y
+  shaft.quaternion.copy(up); shaft.position.copy(o).addScaledVector(d, (L - head) / 2);
+  cone.quaternion.copy(up); cone.position.copy(o).addScaledVector(d, L - head / 2);
+  arrow.add(shaft, cone);
+  if (inc < 90) { // plumb line from the tip to the ground, so the tilt reads in any view
+    const tipP = o.clone().addScaledVector(d, L), g = new THREE.BufferGeometry().setFromPoints([tipP, new THREE.Vector3(tipP.x, y, tipP.z), o]);
+    const ln = new THREE.Line(g, new THREE.LineDashedMaterial({ color: 0x999999, dashSize: 8, gapSize: 8 }));
+    ln.computeLineDistances(); arrow.add(ln);
+  }
   if (a.baz_err < 90) for (const s of [-1, 1]) {
     const g = new THREE.BufferGeometry().setFromPoints([o, o.clone().add(dirOf(a.baz + s * a.baz_err).multiplyScalar(L))]);
     const ln = new THREE.Line(g, new THREE.LineDashedMaterial({ color: 0x000000, dashSize: 15, gapSize: 12 }));
     ln.computeLineDistances(); arrow.add(ln);
   }
-  const tip = o.clone().add(dirOf(a.baz).multiplyScalar(L * 1.08));
+  const tip = o.clone().add(d.clone().multiplyScalar(L * 1.08));
   arrow.add(label(`wave from ${a.baz.toFixed(0)}°±${a.baz_err.toFixed(0)}° (dashed ±1σ)`, tip, 0.024));
-  const lb2 = label(`v_app ${a.v_app.toFixed(0)}±${a.v_app_err.toFixed(0)} m/s`, tip, 0.024);
+  const lb2 = label(`v_app ${a.v_app.toFixed(0)}±${a.v_app_err.toFixed(0)} m/s` + (inc < 90 ? `, incidence ${inc.toFixed(0)}° from vertical` : ""), tip, 0.024);
   lb2.center.set(0.5, 1.6); arrow.add(lb2);
   if (e.source) { // demo only: the true source direction, gray, to judge the estimate
     const g = new THREE.BufferGeometry().setFromPoints([o, o.clone().add(dirOf(e.source.azimuth).multiplyScalar(L * 0.8))]);
@@ -159,6 +189,14 @@ export function update3D(ev) { // station colors, fiber depth test, selection ma
   const e = activeEvent(S.t); // once per frame, not per station
   for (let i = 0; i < S.nst; i++) col.array.set(stationRGB(i, S.t, e), i * 3);
   col.needsUpdate = true;
+  anchorPts.visible = !!(ev && e && e.data && arrivalsOn(ev));
+  if (anchorPts.visible) {
+    const ac = anchorPts.children[1].geometry.attributes.color;
+    anchorIdx.forEach((i, k) => ac.array.set(col.array.subarray(i * 3, i * 3 + 3), k * 3));
+    ac.needsUpdate = true;
+    const v = e.arrivals && e.arrivals.vertical; // undefined: no two-step option; null / not applied: surface anchors only
+    anchorPts.children[1].geometry.setDrawRange(0, v === undefined || (v && v.applied) ? anchorIdx.length : anchorSurf);
+  }
   const has = hasSel();
   if (markerFor !== (has ? S.sel : null)) {
     if (markerLabel) world.remove(markerLabel);

@@ -265,28 +265,129 @@ def neighbour_stack(data: np.ndarray, stations: list[dict], half: int = 2) -> np
     return np.asarray(w.T @ np.asarray(data, float).T).T
 
 
-def event_arrivals(stations: list[dict], data: np.ndarray, fs: float, t_hint: float, half: int = 2, pos_sigma: float = 100.0) -> dict:
-    """Picks + plane-wave fit for one event, as stored in meta.json under events[k].arrivals."""
+def fit_vertical(depth: np.ndarray, t: np.ndarray, hole: np.ndarray, n_boot: int = 200, floor: float = 0.01, seed: int = 0) -> dict | None:
+    """
+    Vertical slowness from borehole picks: t = t0[hole] - q·depth, one intercept per hole (inside a hole the horizontal
+    position is fixed, so the horizontal part of the plane wave is a constant per hole) and one shared q (s/m, > 0 =
+    up-going). Trimmed LSQ like fit_plane_wave; q_err = std over `n_boot` station bootstraps.
+    Returns {q, q_err, used (mask over the finite picks)} or None with fewer than 6 picks.
+    """
+    ok = np.isfinite(t)
+    depth, t = depth[ok], t[ok]
+    labels, h = np.unique(hole[ok], return_inverse=True)
+    if len(t) < 6:
+        return None
+    A = np.column_stack([np.eye(len(labels))[h], -depth])
+    keep = np.ones(len(t), bool)
+    for _ in range(3):
+        m = _lstsq(A[keep], t[keep])
+        r = t - A @ m
+        mad = np.median(np.abs(r[keep] - np.median(r[keep])))
+        new = np.abs(r) <= max(3 * 1.4826 * mad, floor)
+        if new.sum() < 6 or (new == keep).all():
+            break
+        keep = new
+    q = float(_lstsq(A[keep], t[keep])[-1])
+    rng, idx = np.random.default_rng(seed), np.flatnonzero(keep)
+    qs = [_lstsq(A[b], t[b])[-1] for b in (rng.choice(idx, size=len(idx)) for _ in range(n_boot))]
+    return dict(q=q, q_err=float(np.std(qs)), used=keep)
+
+
+def event_arrivals(
+    stations: list[dict],
+    data: np.ndarray,
+    fs: float,
+    t_hint: float,
+    half: int = 2,
+    pos_sigma: float = 100.0,
+    search: tuple[float, float] = (-30.0, 60.0),
+    exact_only: bool = False,
+    exact_sigma: float = 10.0,
+    vertical_from_holes: bool = False,
+) -> dict:
+    """
+    Picks + plane-wave fit for one event, as stored in meta.json under events[k].arrivals.
+    search: where the coarse onset may be, in seconds relative to the event time (keeps out spikes before the event).
+    exact_only: fit only the stations holding a surveyed anchor channel (`anchor` from build_stations), at the anchor's
+    true position; every station is still picked. Their position jitter is `exact_sigma` per surveyed point instead of
+    `pos_sigma` per section.
+    vertical_from_holes (with exact_only): two steps. (1) q from every hole station (`fit_vertical`); (2) the anchors'
+    picks minus the vertical part (t + q·depth) give the horizontal fit (back-azimuth, apparent velocity); incidence =
+    atan(|s_h| / q). When q ≤ 0 (not up-going) or cannot be fitted, only the surface anchors are fitted, horizontally
+    (no depth term, so no q / incidence: the hole picks were not trusted).
+    """
     usable = np.array([s.get("has_data", True) for s in stations])
-    picks, cc, onset = pick_arrivals(neighbour_stack(data, stations, half) if half else data, fs, t_hint, usable)
-    xyz = np.array([[s["x"], s["y"], s["depth"]] for s in stations], float)
-    sections = np.array([s["section"].split(" (")[0] for s in stations])  # both legs of a section move together
-    fit = fit_plane_wave(xyz, picks, sections, pos_sigma=pos_sigma) if onset is not None else None
+    picks, cc, onset = pick_arrivals(neighbour_stack(data, stations, half) if half else data, fs, t_hint, usable, search=tuple(search))
+    vert, hole_idx = None, np.array([], int)
+    if exact_only:
+        fit_idx = np.array([i for i, s in enumerate(stations) if "anchor" in s], int)
+        xyz = np.array([[stations[i]["anchor"][k] for k in ("x", "y", "depth")] for i in fit_idx], float).reshape(-1, 3)
+        groups = np.array([stations[i]["anchor"]["label"] for i in fit_idx])  # one surveyed point, one shift
+        sigma = exact_sigma
+        if vertical_from_holes and onset is not None:
+            hole_idx = np.array([i for i, s in enumerate(stations) if s["section"].startswith("Hole")], int)
+            hole = np.array([stations[i]["section"].split(" (")[0] for i in hole_idx])
+            vert = fit_vertical(np.array([stations[i]["depth"] for i in hole_idx], float), picks[hole_idx], hole)
+    else:
+        fit_idx = np.arange(len(stations))
+        xyz = np.array([[s["x"], s["y"], s["depth"]] for s in stations], float)
+        groups = np.array([s["section"].split(" (")[0] for s in stations])  # both legs of a section move together
+        sigma = pos_sigma
+    two_step = vert is not None and vert["q"] > 0
+    if vertical_from_holes and exact_only and not two_step:  # fallback: surface anchors only, horizontal fit, no q / incidence
+        surf = xyz[:, 2] == 0
+        fit_idx, xyz, groups = fit_idx[surf], xyz[surf], groups[surf]
+    if onset is None or not len(fit_idx):
+        fit = None
+    elif two_step:  # horizontal fit on the anchors with the vertical part removed
+        flat = xyz.copy()
+        flat[:, 2] = 0.0
+        fit = fit_plane_wave(flat, picks[fit_idx] + vert["q"] * xyz[:, 2], groups, pos_sigma=sigma)
+    else:
+        fit = fit_plane_wave(xyz, picks[fit_idx], groups, pos_sigma=sigma)
     first = float(np.nanmin(picks)) if np.isfinite(picks).any() else None
     rel = [None if not np.isfinite(p) else round((p - first) * 1e3, 1) for p in picks]
+    if two_step:
+        how = " in two steps: q from all hole stations (t = t0[hole] - q·depth), then back-azimuth / apparent velocity from the surveyed anchor channels after removing q·depth"
+    elif exact_only:
+        how = " on the stations at surveyed anchor channels only" + (" at the surface (hole q ≤ 0 or not fitted: no two-step fit, no depth term)" if vertical_from_holes else "")
+    else:
+        how = ""
     out = dict(
         method=(
             f"mean of ±{half} neighbour stations, STA/LTA onset + cross-correlation with stacked onset (cc >= 0.5), "
-            f"plane-wave fit t = t0 + s·(x, y) - q·depth, trimmed LSQ; ±1σ = station bootstrap ⊕ ±{pos_sigma:g} m section-position jitter"
+            f"plane-wave fit t = t0 + s·(x, y) - q·depth{how}, "
+            f"trimmed LSQ; ±1σ = station bootstrap ⊕ ±{sigma:g} m {'surveyed-point' if exact_only else 'section'}-position jitter"
         ),
         first=None if first is None else round(first, 3),  # s after the window start
         rel_ms=rel,
         n_picked=int(np.isfinite(picks).sum()),
-        pos_sigma=pos_sigma,
+        pos_sigma=sigma,
+        search=list(search),
+        fit_stations=[int(i) for i in fit_idx] if exact_only else None,  # stations in the horizontal fit; None = all
+        n_fit_picked=int(np.isfinite(picks[fit_idx]).sum()),
     )
+    if vertical_from_holes and exact_only:
+        out["vertical"] = None if vert is None else dict(
+            q=round(vert["q"] * 1e3, 4),  # s/km
+            q_err=round(vert["q_err"] * 1e3, 4),
+            n_used=int(vert["used"].sum()),
+            n_picked=int(len(vert["used"])),
+            applied=two_step,  # False: q ≤ 0, the anchors-only fit is shown
+        )
+    outlier = []
     if fit is not None:
         used = fit.pop("used")
-        idx = np.flatnonzero(np.isfinite(picks))
-        out["outlier"] = [int(i) for i in idx[~used]]
+        idx = fit_idx[np.isfinite(picks[fit_idx])]
+        outlier = [int(i) for i in idx[~used]]
         out |= fit
+        if two_step:
+            sh = float(np.hypot(*fit["slowness"])) / 1e3  # s/m
+            out |= dict(q=round(vert["q"] * 1e3, 4), incidence=round(float(np.degrees(np.arctan2(sh, vert["q"]))), 1))
+    if two_step:  # hole stations used for q are part of the computation too
+        hidx = hole_idx[np.isfinite(picks[hole_idx])]
+        out["vertical_stations"] = [int(i) for i in hidx[vert["used"]]]
+        outlier += [int(i) for i in hidx[~vert["used"]] if i not in set(fit_idx)]
+    if fit is not None:
+        out["outlier"] = sorted(set(outlier))
     return out

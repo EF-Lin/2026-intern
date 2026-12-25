@@ -19,6 +19,7 @@ class Section:
     xyz: np.ndarray  # (n, 3) east, north, depth (m), already offset for display
     channels: np.ndarray  # (n,) channel at each route point (interpolated by distance)
     labels: list[str] = field(default_factory=list)
+    anchors: list[dict] = field(default_factory=list)  # rows with a channel: {ch, x, y, depth, label}, true (not offset) position
 
     def at(self, ch: float) -> np.ndarray:
         """Position of a (fractional) channel along this section."""
@@ -87,6 +88,7 @@ def load_sections(path: str | Path, leg_offset: float = 12.0) -> tuple[list[Sect
                 xyz=_offset(xyz, leg, leg_offset),
                 channels=ch,
                 labels=[r["label"] for r in rs],
+                anchors=[dict(ch=float(rs[i]["channel"]), x=round(float(x[i]), 2), y=round(float(y[i]), 2), depth=float(z[i]), label=rs[i]["label"]) for i in idx],
             )
         )
     return sections, (lat0, lon0)
@@ -97,6 +99,8 @@ def build_stations(sections: list[Section], every: int, available: set[int] | No
     Group every `every` channels of each station-bearing section into one station.
     A station covers channels [ch0, ch1] and sits at their mean channel; has_data is False when none of
     its channels are in `available` (None = all available).
+    A station holding an anchor channel of a surveyed (not approx) section gets `anchor` = that anchor's true position,
+    the only positions not interpolated along the route.
     """
     stations = []
     for s in sections:
@@ -108,21 +112,23 @@ def build_stations(sections: list[Section], every: int, available: set[int] | No
         for k in range(0, len(chans), every):
             group = chans[k : k + every]
             pos = s.at(float(np.mean(group)))
-            stations.append(
-                dict(
-                    id=len(stations),
-                    section=s.name,
-                    leg=s.leg,
-                    ch0=min(group),
-                    ch1=max(group),
-                    channels=group,
-                    x=round(float(pos[0]), 2),
-                    y=round(float(pos[1]), 2),
-                    depth=round(float(pos[2]), 2),
-                    approx=s.approx,
-                    has_data=available is None or any(c in available for c in group),
-                )
+            anc = None if s.approx else next((a for a in s.anchors if min(group) <= a["ch"] <= max(group)), None)
+            st = dict(
+                id=len(stations),
+                section=s.name,
+                leg=s.leg,
+                ch0=min(group),
+                ch1=max(group),
+                channels=group,
+                x=round(float(pos[0]), 2),
+                y=round(float(pos[1]), 2),
+                depth=round(float(pos[2]), 2),
+                approx=s.approx,
+                has_data=available is None or any(c in available for c in group),
             )
+            if anc is not None:
+                st["anchor"] = dict(anc)
+            stations.append(st)
     return stations
 
 

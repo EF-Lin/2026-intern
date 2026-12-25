@@ -52,6 +52,25 @@ def test_build_stations_groups_channels(geometry):
     assert len(fiber_lines(sections)) == 3
 
 
+def test_stations_carry_surveyed_anchors(geometry):
+    sections, _ = load_sections(geometry, leg_offset=12)
+    st = build_stations(sections, every=5)
+    anchors = {(s["section"], s["ch0"]): s["anchor"] for s in st if "anchor" in s}
+    # rows with a channel only: "mid" has none
+    assert [a["label"] for a in anchors.values()] == ["a", "b", "top", "bottom"]
+    bottom = anchors[("Hole (down)", 30)]
+    assert bottom["ch"] == 30 and bottom["depth"] == 40
+    top, surf_end = anchors[("Hole (down)", 20)], anchors[("Surface B (forth)", 20)]
+    assert (top["x"], top["y"]) == (surf_end["x"], surf_end["y"])  # true position, without the display offset
+
+
+def test_approx_sections_have_no_anchor(tmp_path):
+    p = tmp_path / "geometry.csv"
+    p.write_text(GEOMETRY.replace("Spare,1,0,1", "Spare,1,1,1"), encoding="utf-8")
+    spare = [s for s in build_stations(load_sections(p)[0], every=5) if s["section"] == "Spare"]
+    assert spare and not any("anchor" in s for s in spare)
+
+
 def test_quantise_keeps_nan_as_zero():
     q = quantise(np.array([np.nan, 0.0, 0.5, 1.0, 2.0]), 0.0, 1.0)
     assert q.tolist() == [0, 1, 128, 255, 255]

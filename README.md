@@ -96,7 +96,7 @@ uv run python -m http.server 8765 -d web         # then open http://localhost:87
 ```
 - Filter: 1–20 Hz bandpass (same as the waterfall plots), then 1 s RMS for the whole day and 50 Hz waveforms (int16) for ±15 s around each event (`[web] events` + `events_csv`, e.g. `asset/20260708/ups.csv`).
 - Times are shown in Taiwan time (UTC+8); amplitudes are in counts.
-- Event views: envelope (SNR vs each station's noise) or signed amplitude, each with its own scale (SNR / counts; all stations / per fiber section) in the settings panel; a zoom waterfall with a choice of sections; first-arrival picks with a plane-wave fit (back-azimuth, apparent velocity) computed on the 100 Hz data. The direction estimate is not reliable yet (pick errors and channel positions).
+- Event views: envelope (SNR vs each station's noise) or signed amplitude, each with its own scale (SNR / counts; all stations / per fiber section) in the settings panel; a zoom waterfall with a choice of sections; first-arrival picks with a plane-wave fit (back-azimuth, apparent velocity) computed on the 100 Hz data. The direction uses only the surveyed fiber points, plus the boreholes for the vertical angle, and is not reliable yet (few, nearly collinear points and pick errors).
 - The main shock (`[events] main`; the nearest event within ±5 s) is marked orange.
 - Save the 3D view as a PNG (save PNG button, with colorbar, units, UTC+8 time and event).
 - The slow part (reading + filtering every channel) is cached in `web/cache/<day>/` (about 250 MB): the first run takes an estimated 1.5 minutes (not measured), later runs about 10 s, and adding one event about 25 s.

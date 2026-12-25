@@ -3,6 +3,11 @@
 Newest session first. Each entry: date, what changed (commits), state of `feature_list.json`, what is next.
 Keep entries short; details belong in commit messages and AGENTS.md.
 
+## 2026-12-26: web viewer arrival direction (branch claude/midas-fiber-visualization-8fcd53)
+- `[web.arrivals]` `search`, `exact_only`, `exact_sigma`, `vertical_from_holes`: pick search window, surveyed anchors only, two-step fit, surface-anchor fallback (AGENTS.md "Web viewer"). Viewer: 3D arrow with incidence, only used picks shown, fitted anchors large, "scale" labels removed. New tests in tests/web/test_arrivals.py, test_web.py.
+- 0708: 20 events two-step with incidence, 16 surface anchors only, 20 without a direction. Entry `web-arrivals-two-step` added; `web-arrivals-direction` stays open (main shock 229° ± 71°, earliest used pick 15:47:27.4 UTC).
+- State: `uv run pytest` 153 passed, 6 skipped; ruff clean; web_day re-run and viewer checked (no console errors). Next: more surveyed points off the NNW–SSE line (OTDR marks on CHT are a candidate).
+
 ## 2026-12-19: architecture group C (review C10–C13)
 - C10 `test-plot-coverage`: tests/plot/, tests/utils/test_figtools.py, tests/conftest.py (Agg); search tests → tests/door/ and use data/20260708 (they looked for data_100Hz and always skipped). C11 `lint-clean`: ruff dev dependency, `ruff check .` clean, init.sh runs it. C12 `example-runs`: example.py rewritten, runs. C13 `phase-save-path`: Phase.save returns the path. README `[search]` archive note fixed (date, not year/julday).
 - State: `uv run pytest` 148 passed, 0 skipped; init.sh OK. Committed with group B as 03b2298 (+ c196d38: this log, plans/TEMPLATE.md / AGENTS.md `Author`). Pushed to origin/master 2026-12-20.

@@ -101,7 +101,11 @@ cache = "web/cache"  # web_day 的中間結果（float16 RMS + 壓縮事件波�
 [web.arrivals]       # 事件初達時間 + 平面波擬合（midas/web/arrivals.py），結果寫進 meta.json events[k].arrivals
                      # 真實資料：挑時與擬合在 100 Hz 原始取樣（濾波後）上做，之後才降到 event_fs 存波形；demo 只有 50 Hz
 half = 2             # 挑時前先把每個站點與同段光纖前後各幾個站點平均（提高訊噪比）
+search = [-5, 15]    # 初動只在事件時間的這段（秒）內找；避開事件前的儀器突波（0708 主震前 8 s 的 15:47:20 UTC）
 pos_sigma = 100      # 通道位置不確定度 (m)，用來估計方位角的 ± 值
+exact_only = true    # 方位角／視速度只用有實測位置的錨點通道（fiber_geometry.csv 有 channel 的列，approx 段除外）；其餘站仍挑時、只是不進擬合
+exact_sigma = 10     # 錨點位置不確定度 (m)，取代 pos_sigma
+vertical_from_holes = true  # 兩步驟：先用兩口井所有站定垂直慢度 q，再用錨點（扣掉 q·深度）定方位與視速度；q ≤ 0 或井內 pick 不足時退回只用地表錨點做水平擬合（沒有入射角）
 skip = false         # true = 不做
 
 [web.demo]           # web_demo：不讀 MiniSEED 的合成資料，格式與真實輸出相同

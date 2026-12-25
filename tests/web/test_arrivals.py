@@ -1,7 +1,8 @@
 import numpy as np
 import pytest
 
-from midas.web.arrivals import event_arrivals, fit_plane_wave, neighbour_stack, pick_arrivals
+from midas.web import arrivals
+from midas.web.arrivals import event_arrivals, fit_plane_wave, fit_vertical, neighbour_stack, pick_arrivals
 
 FS = 50.0
 
@@ -112,3 +113,100 @@ def test_neighbour_stack_stays_inside_section():
     data = np.array([[1.0, 3.0, 10.0, 99.0]])
     out = neighbour_stack(data, stations, half=1)
     assert out[0].tolist() == [2.0, 2.0, 10.0, 0.0]
+
+
+def _two_holes(q, t0=(10.0, 10.3)):
+    depth = np.tile(np.arange(20) * 20.0, 2)
+    hole = np.repeat(["A", "B"], 20)
+    return depth, np.where(hole == "A", *t0) - q * depth, hole
+
+
+@pytest.mark.parametrize("q", [0.0004, -0.0004])  # s/m: up-going, down-going
+def test_fit_vertical_shares_q_between_holes(q):
+    depth, t, hole = _two_holes(q)
+    v = fit_vertical(depth, t, hole, n_boot=20)
+    assert v["q"] == pytest.approx(q, rel=1e-6)
+    assert v["q_err"] < 1e-8 and v["used"].all()
+
+
+def test_fit_vertical_drops_outliers_and_unpicked():
+    depth, t, hole = _two_holes(0.0004)
+    t[[5, 30]] += 0.3
+    t[2] = np.nan
+    v = fit_vertical(depth, t, hole, n_boot=20)
+    assert v["q"] == pytest.approx(0.0004, rel=1e-6)
+    assert np.flatnonzero(~v["used"]).tolist() == [4, 29]  # indices among the finite picks
+
+
+def test_fit_vertical_needs_six_picks():
+    depth, t, hole = _two_holes(0.0004)
+    t[5:] = np.nan
+    assert fit_vertical(depth, t, hole) is None
+
+
+def _anchored(baz=60, v_app=4000, q=0.0004):
+    """The L array + hole with exact times; every 8th surface station and the hole bottom hold a surveyed anchor."""
+    xyz, sec = _array()
+    times = _plane_times(xyz, baz, v_app, q=q)
+    stations = []
+    for i, (p, s) in enumerate(zip(xyz, sec)):
+        # station positions are wrong on purpose (stretched): only the anchors know the true ones
+        st = dict(x=p[0] * 3, y=p[1], depth=p[2], section="Hole A (down)" if s == "H" else s, has_data=True)
+        if (s != "H" and i % 8 == 0) or i == len(xyz) - 1:
+            st["anchor"] = dict(ch=i, x=p[0], y=p[1], depth=p[2], label=f"p{i}")
+        stations.append(st)
+    return stations, times
+
+
+def _fit_times(monkeypatch, stations, times, **kw):
+    """event_arrivals with the picker replaced by given times, so only the fit is tested."""
+    monkeypatch.setattr(arrivals, "pick_arrivals", lambda *a, **k: (times.copy(), np.ones(len(times)), 10.0))
+    return event_arrivals(stations, np.zeros((10, len(times))), FS, t_hint=10.0, half=0, **kw)
+
+
+def test_exact_only_fits_anchor_positions(monkeypatch):
+    stations, times = _anchored()
+    a = _fit_times(monkeypatch, stations, times, exact_only=True)
+    assert a["baz"] == pytest.approx(60, abs=0.1) and a["v_app"] == pytest.approx(4000, rel=1e-3)
+    assert a["fit_stations"] == [i for i, s in enumerate(stations) if "anchor" in s]
+    assert a["n_fit_picked"] == a["n_used"] == 11 and a["n_picked"] == len(stations)
+    assert a["pos_sigma"] == 10
+    everything = _fit_times(monkeypatch, stations, times)
+    assert abs(everything["baz"] - 60) > 5 and everything["fit_stations"] is None  # the wrong positions matter
+
+
+def test_two_step_takes_q_from_holes(monkeypatch):
+    stations, times = _anchored()
+    hole = [i for i, s in enumerate(stations) if s["section"] == "Hole A (down)"]
+    times[hole[3]] += 0.3  # a bad hole pick is reported as an outlier and not used
+    a = _fit_times(monkeypatch, stations, times, exact_only=True, vertical_from_holes=True)
+    assert a["vertical"]["applied"] and a["vertical"]["q"] == a["q"] == pytest.approx(0.4, abs=1e-3)
+    assert a["baz"] == pytest.approx(60, abs=0.1) and a["v_app"] == pytest.approx(4000, rel=1e-3)
+    assert a["incidence"] == pytest.approx(np.degrees(np.arctan2(1 / 4000, 0.0004)), abs=0.1)
+    assert a["vertical_stations"] == [i for i in hole if i != hole[3]]
+    assert a["outlier"] == [hole[3]]
+
+
+@pytest.mark.parametrize("hole_picks", ["down-going", "missing"])
+def test_fallback_fits_surface_anchors_without_incidence(monkeypatch, hole_picks):
+    stations, times = _anchored(q=-0.0004)
+    hole = [i for i, s in enumerate(stations) if s["section"] == "Hole A (down)"]
+    if hole_picks == "missing":
+        times[hole] = np.nan
+    a = _fit_times(monkeypatch, stations, times, exact_only=True, vertical_from_holes=True)
+    assert a["baz"] == pytest.approx(60, abs=0.1) and a["v_app"] == pytest.approx(4000, rel=1e-3)
+    assert "q" not in a and "incidence" not in a and "vertical_stations" not in a
+    assert a["fit_stations"] == [i for i, s in enumerate(stations) if "anchor" in s and s["depth"] == 0]
+    if hole_picks == "missing":
+        assert a["vertical"] is None
+    else:
+        assert a["vertical"]["q"] < 0 and not a["vertical"]["applied"]
+
+
+def test_search_window_keeps_out_an_earlier_spike():
+    xyz, _ = _array()
+    data = _traces(_plane_times(xyz, 30, 4000, t0=15.0))
+    data[int(6 * FS)] += 20.0  # the same spike on every station, 8 s before the event time
+    assert pick_arrivals(data, FS, t_hint=14.0)[2] == pytest.approx(6, abs=0.2)
+    picks, _, onset = pick_arrivals(data, FS, t_hint=14.0, search=(-5, 15))
+    assert onset > 14 and np.nanmin(picks) > 14

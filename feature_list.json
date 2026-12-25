@@ -147,6 +147,23 @@
       "notes": ""
     },
     {
+      "id": "web-arrivals-two-step",
+      "category": "web",
+      "description": "The direction fit uses surveyed anchor stations only: vertical slowness from all hole stations, then azimuth / apparent velocity from the anchors; surface anchors only and no incidence when the holes give no up-going q. The viewer shows only the picks used.",
+      "steps": [
+        "uv run pytest tests/web/test_arrivals.py tests/web/test_web.py",
+        "with data: uv run midas web_day",
+        "viewer, arrival times on: a two-step event shows incidence and 16 large anchors, a fallback event shows no incidence and 12"
+      ],
+      "needs": [
+        "data/20260708",
+        "browser"
+      ],
+      "passes": true,
+      "verified": "2026-12-26",
+      "notes": "0708: 20 events two-step, 16 surface anchors only, 20 without a direction (too few anchor picks)."
+    },
+    {
       "id": "web-arrivals-direction",
       "category": "web",
       "description": "The plane-wave direction for the 0708 main shock is reliable: the first pick is not pulled early by the zero-moveout instrument spike at 15:47:20 UTC, and surface picks agree within tens of ms.",
@@ -154,7 +171,7 @@
       "needs": ["data/20260708"],
       "passes": false,
       "verified": "",
-      "notes": "Known open issue (see AGENTS.md Web viewer). After picks are fixed, +-100 m channel positions become the limit."
+      "notes": "2026-12-26: spike avoided by [web.arrivals] search; earliest used main-shock pick 15:47:27.4 UTC, back-azimuth 229 +- 71 deg vs catalogue 232. Limit now: few, nearly collinear surveyed anchors and surface picks scattered by hundreds of ms."
     },
     {
       "id": "web-quantise-flat",

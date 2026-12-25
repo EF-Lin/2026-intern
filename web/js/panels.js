@@ -1,6 +1,6 @@
 // MiDAS fiber viewer: Side panels: colorbar + its caption, arrival-fit text, station text and waveform, settings state.
 import { $, EV, S, activeEvent, fmt, hasSel, modeIsEvent } from "./state.js";
-import { NOISE_S, SNR_DB, arrivalMax, arrivalsOn, envLoHi, envValue, eventValue, hourQ, rmsRGB, rmsValue, sampleAt, sectionClip, seqRGB, sigRGB } from "./colors.js";
+import { NOISE_S, SNR_DB, arrivalMax, arrivalUsed, arrivalsOn, envLoHi, envValue, eventValue, hourQ, rmsRGB, rmsValue, sampleAt, sectionClip, seqRGB, sigRGB } from "./colors.js";
 import { buildWaterfallImage } from "./timeline.js";
 
 export const stationText = (i) => {
@@ -16,8 +16,8 @@ export function valueText(i, t) {
     let txt = `amplitude ${eventValue(e, i, t).toFixed(1)} ${S.unit}`;
     if (e.env && S.evmode === "envelope") txt += `\nenvelope ${envValue(e, i, t).toFixed(1)} ${S.unit} (SNR ${(20 * Math.log10(envValue(e, i, t) / (e.noise[i] * S.k))).toFixed(1)} dB)`;
     if (e.arrivals) {
-      const v = e.arrivals.rel_ms[i], out = (e.arrivals.outlier || []).includes(i);
-      txt += "\n" + (v === null ? "no pick" : `arrival +${v.toFixed(1)} ms${out ? " (outlier, not in fit)" : ""}`);
+      const v = arrivalUsed(e).rel[i]; // only picks used by the fit
+      if (v !== null) txt += `\narrival +${v.toFixed(1)} ms`;
     }
     return txt;
   }
@@ -40,7 +40,7 @@ export function drawColorbar() {
   if (arr) {
     const mx = arrivalMax(e);
     $("cb-lo").textContent = "0"; $("cb-mid").textContent = (mx / 2).toFixed(0); $("cb-hi").textContent = mx.toFixed(0);
-    $("cb-title").textContent = `Arrival time relative to first pick (ms), E${e.i + 1}. Gray = no pick / no data. First pick ${fmt(e.t0 + e.arrivals.first)} (UTC+8).`;
+    $("cb-title").textContent = `Arrival time relative to first pick (ms), E${e.i + 1}. Only the picks used by the plane-wave fit are shown; gray = not used / no pick / no data. First pick ${fmt(e.t0 + arrivalUsed(e).first)} (UTC+8).`;
     $("mode-line").textContent = `MODE: event E${e.i + 1} arrival times`;
   } else if (e && S.evmode === "envelope" && e.env) {
     const [lo, hi] = envLoHi(e), snr = S.envscale === "snr";
@@ -85,12 +85,19 @@ export function arrivalList(e) {
   if (a.baz === undefined) return { title, items: [[`not enough picks (${a.n_picked})`]] };
   const items = [
     [`wave comes FROM: ${a.baz.toFixed(0)}° ± ${a.baz_err.toFixed(0)}° (clockwise from N)`,
-      [`from picks: ±${a.baz_err_pick.toFixed(0)}°`, `from ±${a.pos_sigma} m channel positions: ±${a.baz_err_position.toFixed(0)}°`]],
+      [`from picks: ±${a.baz_err_pick.toFixed(0)}°`, `from ±${a.pos_sigma} m ${a.fit_stations ? "surveyed-point" : "channel"} positions: ±${a.baz_err_position.toFixed(0)}°`]],
     [`apparent velocity: ${a.v_app.toFixed(0)} ± ${a.v_app_err.toFixed(0)} m/s`],
   ];
-  if (a.incidence !== undefined && a.incidence !== null) items.push([`incidence: ${a.incidence.toFixed(0)}° from vertical (hole picks)`]);
+  const v = a.vertical;
+  if (v && v.applied) items.push([`vertical (two steps): q ${v.q.toFixed(3)} ± ${v.q_err.toFixed(3)} s/km from ${v.n_used} / ${v.n_picked} hole picks`,
+    [`direction and apparent velocity: surveyed anchors after removing q·depth`]]);
+  else if (v) items.push([`vertical: hole q ${v.q.toFixed(3)} s/km is not up-going, so surface anchors only (no incidence)`]);
+  else if (a.vertical === null) items.push([`vertical: too few hole picks, so surface anchors only (no incidence)`]);
+  if (a.incidence !== undefined && a.incidence !== null) items.push([`incidence: ${a.incidence.toFixed(0)}° from vertical`]);
   items.push([`fit residual: ${a.residual_ms.toFixed(1)} ms rms`]);
-  items.push([`picks used: ${a.n_used} / ${a.n_picked}`]);
+  items.push([a.fit_stations
+    ? `picks used for direction: ${a.n_used} / ${a.n_fit_picked} at surveyed channels (${a.fit_stations.length} stations, shown large; ${a.n_picked} picked in all)`
+    : `picks used: ${a.n_used} / ${a.n_picked}`]);
   if (a.fs) items.push([`picked on ${a.fs} Hz samples`]);
   items.push([`note: the fiber is mostly a NNW–SSE line, so directions across it are weakly resolved`]);
   if (e.source) items.push([`DEMO truth: ${e.source.azimuth.toFixed(0)}° (error ${angDiff(a.baz, e.source.azimuth).toFixed(1)}°)`]);
@@ -152,8 +159,8 @@ export function drawWave() {
   g.fillStyle = "#000"; g.font = `${11 * dpr}px Courier New`;
   g.fillText(hi.toPrecision(3), 2, 11 * dpr); g.fillText(lo.toPrecision(3), 2, H - 2 * dpr);
   g.fillText("cursor", px(0) + 3 * dpr, 11 * dpr);
-  if (e && e.arrivals && e.arrivals.rel_ms[i] !== null) { // this station's first-arrival pick
-    const x = px(e.t0 + e.arrivals.first + e.arrivals.rel_ms[i] / 1000 - S.t);
+  if (e && e.arrivals && arrivalUsed(e).rel[i] !== null) { // this station's first-arrival pick, if the fit used it
+    const u = arrivalUsed(e), x = px(e.t0 + u.first + u.rel[i] / 1000 - S.t);
     if (x >= 0 && x <= W) {
       g.setLineDash([4 * dpr, 3 * dpr]); g.beginPath(); g.moveTo(x, 14 * dpr); g.lineTo(x, H); g.stroke(); g.setLineDash([]);
       g.fillText("pick", x + 3 * dpr, 24 * dpr);
