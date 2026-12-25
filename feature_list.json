@@ -381,6 +381,52 @@
       "passes": true,
       "verified": "2026-12-19",
       "notes": "Done 2026-12-19: save() returned str(self.picks); now the CSV path. Test uses a fake DAS_ML module. pn task logs the path."
+    },
+    {
+      "id": "analysis-virtual-station",
+      "category": "analysis",
+      "description": "Decide which of the 55 non-mainshock signals in ups.csv (2026-07-08) are foreshock or aftershock candidates of the M4.3 earthquake at 15:47:21.8 UTC, are earthquakes elsewhere, or are not earthquakes.",
+      "steps": [
+        "on Hole A and B, inspect the mainshock and the 6 strongest signals for an up-going P and S; record S-P with an error for each",
+        "label all 55 signals blind (time hidden, `down`/noise windows and repeats mixed in): earthquake, not an earthquake or undecided",
+        "compare S-P and multichannel waveform similarity of each signal with the mainshock, against a time-reversed control",
+        "write the 55-row class table (A-E in the plan) and plot the rate of class A signals over time above an amplitude that is detectable in every hour"
+      ],
+      "needs": ["data/20260708", "asset/20260708/ups.csv"],
+      "passes": false,
+      "verified": "",
+      "plan": "research/2026-12-25-weak-signals/plan.md",
+      "notes": "Not started. Until 2026-12-23 this entry was a whole-fiber shift-and-stack station; the user explained the research question and approved the new description and steps. Old plans: commit 12102f0."
+    },
+    {
+      "id": "analysis-focal-mechanism",
+      "category": "analysis",
+      "description": "Test whether the MiDAS borehole records can check or improve the CWA focal mechanism of the 0708 mainshock (separate from the detection plan)",
+      "steps": [
+        "calibrate the DAS strain sign against the Hole A borehole seismometers or the wellhead broadband station for the same earthquake",
+        "invert P first motions (and S/P) of at least 8 nearby stations with and without the MiDAS point",
+        "report how far MiDAS narrows the set of solutions, or that it cannot tell"
+      ],
+      "needs": ["data/20260708", "station waveforms (not available yet)"],
+      "passes": false,
+      "verified": "",
+      "plan": "research/2026-12-25-mainshock-mechanism/plan.md",
+      "notes": "Plan steps 1-4 done 2026-12-23 (research/2026-12-25-mainshock-mechanism/checks/first-pass-2026-12-23/). 2026-12-25: steps 6-7 done with public stations and TWtomo models, see research/2026-12-25-mainshock-mechanism/report.md (second and third step of this entry). Still open: the strain-sign calibration (first step); fibre data and public stations alone cannot give it, MiDAS lies next to a nodal plane. The user can get borehole seismometer data (2026-12-25), which would. Goal updated with the user's OK: does MiDAS let fewer public stations give the same solution (plan step 8, not started)."
+    },
+    {
+      "id": "research-to-library",
+      "category": "tooling",
+      "description": "midas/ is the reusable library; research/ (local only) has one folder per research question with its plan, report, scripts, results and figures, and its scripts call midas/ for shared steps.",
+      "steps": [
+        "uv run python research/index.py --check (metadata complete, links valid, frozen checksums unchanged)",
+        "rewritten research scripts give the same results as the stored ones (comparison listed in the plan)",
+        "uv run pytest and uv run ruff check . pass"
+      ],
+      "needs": ["research/", "data/20260708"],
+      "passes": true,
+      "verified": "2026-12-26",
+      "plan": "plans/2026-12-26-research-to-library.md",
+      "notes": "24 study programs call midas/, output equal to the stored results. Frozen, blind and independent-review programs are left as they were; hole-b-check waits for the user."
     }
   ]
 }

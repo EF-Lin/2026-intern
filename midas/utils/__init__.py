@@ -5,9 +5,12 @@ from .figtools import patch2figdata, tr2array
 from .folder import check_file, mkdir, random_mkdir
 from .log import start_log
 from .saving import dicts2csv
+from .spans import blank, clear
 from .timing import timer
 
 __all__ = [
+    "blank",
+    "clear",
     "mkdir",
     "check_file",
     "timer",

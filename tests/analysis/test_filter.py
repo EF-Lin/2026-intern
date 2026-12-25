@@ -3,7 +3,7 @@ import obspy
 import pytest
 from dascore import Patch
 
-from midas.analysis import Water, bandpass
+from midas.analysis import Water, bandpass, bridge
 from midas.plot import Finger
 
 FS = 100
@@ -47,3 +47,40 @@ def test_water_process_without_filter():
     pa = Patch(data=np.vstack([_impulse(), _impulse()]), coords={"depth": [0.0, 4.0], "time": time}, dims=("depth", "time"))
     out = Water(pa).process(frequency=None).pa.data
     assert out[0, SPIKE] == pytest.approx(1 - 1 / N, rel=1e-3)  # only demean / detrend / taper
+
+
+@pytest.mark.parametrize("before, after", [(2, 2), (1, 1), (1, 3), (2, 3), (0, 0)])
+def test_bridge_replaces_only_the_given_samples(before: int, after: int) -> None:
+    raw = np.random.default_rng(0).integers(-500, 500, (3, 50))
+    keep = raw.copy()
+    out = bridge(raw, 20, before=before, after=after)
+    k = np.arange(20 - before, 21 + after)
+    lo, hi = k[0] - 1, k[-1] + 1
+    np.testing.assert_allclose(out[:, k], [np.interp(k, [lo, hi], [x[lo], x[hi]]) for x in raw])
+    np.testing.assert_array_equal(np.delete(out, k, axis=1), np.delete(raw, k, axis=1))
+    np.testing.assert_array_equal(raw, keep)  # the input is not changed
+
+
+def test_bridge_removes_pulse_on_a_line() -> None:
+    line = np.arange(30, dtype=np.float32) * 2
+    x = line.copy()
+    x[10] += 1000
+    out = bridge(x, 10)
+    assert out.dtype == np.float32
+    np.testing.assert_allclose(out, line, rtol=1e-6)
+
+
+def test_bridge_axis() -> None:
+    x = np.random.default_rng(1).normal(size=(4, 40))
+    np.testing.assert_array_equal(bridge(x.T, 15, axis=0), bridge(x, 15).T)
+
+
+def test_bridge_edges() -> None:
+    x = np.arange(10.0)
+    np.testing.assert_allclose(bridge(x, 3), x)  # first sample that still has a neighbour before it
+    np.testing.assert_allclose(bridge(x, 6), x)
+    for sample in (-1, 2, 7, 10):
+        with pytest.raises(ValueError, match="both sides"):
+            bridge(x, sample)
+    with pytest.raises(ValueError, match="0 or more"):
+        bridge(x, 5, before=-1)

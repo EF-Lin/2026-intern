@@ -1,5 +1,13 @@
 # AGENTS.md
 
+## Where things go
+Everything about this project is in the main folder (the first line of `git worktree list`, branch `master`). Do not start a second research folder or paper folder anywhere else.
+- **Research** (plan, report, scripts, results, figures): `research/<YYYY-MM-DD-topic>/`, one folder per question. Read `research/README.md` first; a new study starts with its `plan.md`.
+- **Papers and paper notes**: `research/papers/`, through the `paper-library` skill.
+- **Plans for the code**: `plans/`. **Raw data** (`data/`, `asset/`): read only.
+- Research needs no branch: work in the main folder on `master` and write only in your own study folder, so several sessions can run at the same time. Open a branch only to change `midas/`, `web/` or other tracked code, merge it back soon and delete it.
+- In another worktree `research/` does not exist: read and write it in the main folder, never create one there.
+
 ## Session workflow
 `progress.md`, `feature_list.json` and `plans/` carry state between sessions. In a session that changes code or works on a feature / plan, read them before work and update them before ending; questions, explanations and docs-only edits leave them unchanged.
 - Start, only when the session will change code or work on a feature / plan: `bash init.sh` (uv sync, pytest, `ruff check`, `node --check` of `web/js/`, local data present, open features and plans, git status; ~10 s, starts no server, writes nothing in the repo). Then read the top entry of `progress.md` and the `passes: false` entries of `feature_list.json`. If init.sh fails, fix or report that first.
@@ -10,7 +18,7 @@
   - New work: add an entry with `passes: false` first. Work on one entry at a time.
   - A regression flips `passes` back to `false` with a note.
 - `progress.md`: newest session first; date, what changed (commit hashes), test status, open entries, next step. A few lines, no duplication of AGENTS.md or commit messages.
-- `plans/`: one Markdown file per plan or experiment, `plans/YYYY-MM-DD-<slug>.md`, copied from `plans/TEMPLATE.md` (header: Status `draft` / `active` / `done` / `abandoned`, Feature id, Updated, Owner, Author (who wrote it: a person, or the model and the person); then Goal, Approach, Tried, Open questions).
+- `plans/`: plans for the code (research plans are `research/<study>/plan.md`, same rules, header as TOML). One Markdown file per plan, `plans/YYYY-MM-DD-<slug>.md`, copied from `plans/TEMPLATE.md` (header: Status `draft` / `active` / `done` / `abandoned`, Feature id, Updated, Owner, Author (who wrote it: a person, or the model and the person); then Goal, Approach, Tried, Open questions).
   - Write a plan before multi-session or exploratory work; small fixes need none. Link it from the feature entry (`"plan": "plans/…md"`).
   - Before changing a plan someone else owns, read it whole; update `Updated` and `Owner`, add to `Tried` (newest first) instead of rewriting history, and keep failed attempts with the reason.
   - Never delete a plan: set Status to `done` or `abandoned` with a one-line reason. Plans are committed (other worktrees and sessions read them), with the user's OK like any commit.
@@ -26,10 +34,11 @@ Read this instead of scanning the tree; open a file only when the task touches i
 | `config.toml` | All task parameters: `[search]` data folder (its `YYYYMMDD` name gives the day; `date` only for other names), `[processing] frequency` (the one band for every task), `[events]` times, `[segments]` fiber legs `{station, n}`, one table per task (`[fk]`, `[updown]`, `[compareAB]`, `[hist]`, `[web]` …). Loaded by `midas.utils.load_config`. |
 | `midas/tasks.py`, `midas/__main__.py` | The tasks (one function per task, each takes the config dict, registered in `TASKS`) and the `midas` command line (see "Usage"). Tasks build their `Search` when they run, so tasks that read no MiniSEED run without `data/`. |
 | `example.py` | Library usage example: main shock on hole A, step by step (needs `data/20260708`; `uv run python example.py`). |
-| `midas/door/` | I/O. `search.py`: `Search` maps channel numbers → file paths (`find`, `multi_find`; `DEFAULT_FILENAME` / `ARCHIVE_FILENAME`). `load.py`: `load_mini` (optional time window + `pad`), `load_h5`, `load_csv`. `transform.py`: `transfer` (obspy `Stream` → `Patch`, depth = `start + Δch·spacing`), `save` (→ `.h5`). |
-| `midas/plot/` | Figures; each class wraps a `Patch` (or list of patches for side-by-side panels) and has `set_plot()` + `*_save()`. `common.py`: `titles`, `grid`, `save_figure` (shared by the classes). `waterfall.py`: `Fall` (waterfall). `finger.py`: `Finger` (single-channel wave). `folks.py`: `Folk` (f-k). `wiggle.py`: `Wiggle`. `hist.py`: `plot_hist` (its seaborn style stays inside the call). |
-| `midas/analysis/` | `filter.py`: `bandpass` (the one zero-phase 4-corner Butterworth; `Water.process`, `Finger.process` and the web export all use it). `water.py`: `Water` (cut / process chain on a Patch). `cross.py`: `CC` cross-correlation (`calculate().pick()`). `updown.py`: `separate_updown` (f-k up/down-going split). `fold.py`: `fold_legs`, `leg_shift`, `mirror_depth` (stack the two legs of a U-shaped borehole fiber). `phasenet.py`: `Phase` (PhaseNet-DAS via external `DAS_ML`, lazy import). |
-| `midas/utils/` | `config.py` (`load_config`), `cpus.py` (`usable_cpus`: 3/4 of the CPUs, used by `load_mini` threads and `web_day` workers), `folder.py` (`mkdir`, `check_file` — never overwrites, appends ` (1)`), `convert.py` (`time_range`, `to_datetime64`, `to_utc`: the one time parser), `figtools.py`, `saving.py` (`dicts2csv`), `timing.py` (`@timer`, logs run time), `log.py` (`start_log(level=INFO, filename=None)`; only entry points call it, modules use `logging.getLogger(__name__)`, no `print`). |
+| `midas/door/` | I/O. `search.py`: `Search` maps channel numbers → file paths (`find`, `multi_find`; `DEFAULT_FILENAME` / `ARCHIVE_FILENAME`). `load.py`: `load_mini` (optional time window + `pad`), `load_h5`, `load_csv`. `transform.py`: `transfer` (obspy `Stream` → `Patch`, depth = `start + Δch·spacing`), `to_array` (`Stream` → arrays `data`, `gap`; channels may have gaps or different lengths), `save` (→ `.h5`). |
+| `midas/plot/` | Figures; each class wraps a `Patch` (or list of patches for side-by-side panels) and has `set_plot()` + `*_save()`. `common.py`: `titles`, `grid`, `save_figure` (shared by the classes). `waterfall.py`: `Fall` (waterfall of a Patch), `section` (one depth-time panel from a plain array on an existing axes; layouts of study figures stay in `research/`). `finger.py`: `Finger` (single-channel wave). `folks.py`: `Folk` (f-k). `wiggle.py`: `Wiggle`. `hist.py`: `plot_hist` (its seaborn style stays inside the call). |
+| `midas/analysis/` | `filter.py`: `bandpass` (the one zero-phase 4-corner Butterworth; `Water.process`, `Finger.process` and the web export all use it), `bridge` (instrument pulse → straight line, before filtering). `water.py`: `Water` (cut / process chain on a Patch). `cross.py`: `CC` cross-correlation (`calculate().pick()`). `updown.py`: `separate_updown` (f-k up/down-going split of the whole wavefield). `beam.py`: `depth_delay`, `align`, `semblance` (line up the channels for one speed and direction; mean over channels = beam). `fold.py`: `fold_legs`, `leg_shift`, `mirror_depth` (stack the two legs of a U-shaped borehole fiber). `phasenet.py`: `Phase` (PhaseNet-DAS via external `DAS_ML`, lazy import). |
+| `midas/source/` | Earthquake source. `mechanism.py`: double couples (`moment_tensor`, `radiation`, `frame`, `kagan`, `nodal_planes`, `principal_axes`); x north, y east, z down, degrees, take-off from straight down. |
+| `midas/utils/` | `config.py` (`load_config`), `cpus.py` (`usable_cpus`: 3/4 of the CPUs, used by `load_mini` threads and `web_day` workers), `folder.py` (`mkdir`, `check_file` — never overwrites, appends ` (1)`), `convert.py` (`time_range`, `to_datetime64`, `to_utc`: the one time parser), `spans.py` (`clear`, `blank`: leave out time spans given in seconds), `figtools.py`, `saving.py` (`dicts2csv`), `timing.py` (`@timer`, logs run time), `log.py` (`start_log(level=INFO, filename=None)`; only entry points call it, modules use `logging.getLogger(__name__)`, no `print`). |
 | `midas/web/` | Web viewer data export (see "Web viewer" below). `geometry.py`: `load_sections`, `build_stations`, `fiber_lines` (fiber route from `asset/fiber_geometry.csv`). `real.py`: `build_day` (MiniSEED → station RMS + event windows, parallel). `cache.py`: `DayCache`. `arrivals.py`: `event_arrivals` (picks + plane-wave fit). `store.py`: `write_day` (→ `web/data/<day>/`). `demo.py`: `make_demo` (synthetic day). |
 | `web/` | Static site, no build step: `index.html`, `style.css`, `js/` ES modules (Three.js from CDN): `main.js` (entry: controls, resize, main loop), `state.js` (`S`, `EV`, `$`, `fmt`, `activeEvent`; the only shared mutable state), `colors.js` (colormaps, RMS / envelope / signed values, `stationRGB`), `load.js` (fetch day files, `setT`), `scene3d.js` (3D scene, picking, arrow), `shot.js` (save PNG), `panels.js` (colorbar, arrival text, station panel), `timeline.js` (timeline + day waterfall), `eventview.js` (event zoom waterfall + event bar). Reads only `web/data/<day>/`. |
 | `tests/` | pytest, mirrors `midas/` (`tests/door/test_search.py` local-data cases skip without `data/20260708`; `tests/plot/` saves figures to tmp folders, `tests/conftest.py` sets the Agg backend; `tests/web/` covers the export). Run `uv run pytest`; lint with `uv run ruff check .` (kept clean, `init.sh` runs it). |
@@ -39,11 +48,21 @@ Gitignored, local-only:
 - `data/<YYYYMMDD>/` MiniSEED (one file per channel); `data/*.h5`.
 - `asset/` station metadata at the top level: `MiDAS metadata-20260210.csv` (channel ↔ fiber section / depth, see below), `MiDAS metadata - CHT.csv` (surface cable route CHT000–CHT010: lat/lon, cumulative distance, OTDR loss, splice dates), `MiDAS fiber cable.kmz` (cable route for Google Earth).
 - `asset/<YYYYMMDD>/` per-event-day tables, e.g. `asset/20260708/`: `ups.csv` (f-k event list), `78.csv` / `7.8.xlsx` (event times), `peaks_20260708.txt`, `picks.csv`, `data.csv`.
-- `paper/` reference PDFs only (MiDAS / borehole DAS papers; `edit-*.pdf` are annotated copies).
+- `research/` one folder per research question (`YYYY-MM-DD-<topic>/`: `plan.md`, `report.md`, `criteria.md`, `scripts/`, `results/`, `figures/`, `checks/`, `reviews/`), plus `logs/`, `midas-info/`, `cache/`; start at `research/README.md`. `midas/` is the reusable library, `research/` only tests, plots and calls it: use a `midas/` function when one exists. New reports and logs go there with a TOML block on top, named by the rules in that README, never elsewhere in the repo and never `git add -f`; then run `uv run python research/index.py` (updates the overview, checks metadata, links and frozen files). It has its own local git without a remote (text and code only, commits need the user's OK). Back it up before new research starts.
 - `image/` (figures + `data.csv`), `picks/`, `*.pth`, `t.py`.
 - `asset/fiber_geometry.csv` (fiber route + channel anchors for the web viewer, built from the KMZ; hand-editable).
 - `web/data/<day>/` (site data, ~86 MB for 0708) and `web/cache/<day>/` (export cache, ~250 MB).
 Outputs go to `image/` (figures) and `picks/` (PhaseNet) relative to the working directory, and `config.toml` is read from there too, so run `midas` from the repo root.
+
+## Shared paper library
+Papers and paper notes live in `research/papers/`; use the `paper-library` skill to read and write them (note format, who may edit what). Keep no copies in a study folder; scripts and figures stay in the study.
+- Before starting a research question, choosing a method or citing a paper: read its `index.md`, then the related notes. Cite papers by note name, e.g. `Lin et al., 2025`.
+- A note has one section per study (headed `## 分支：<name>`; use the topic of the study folder as the name, older ones carry a branch name). Write to it without being asked when you:
+  - read a paper: write its note, or add your study's section to the existing note;
+  - get a result that supports or contradicts a paper: update your study's section;
+  - disagree with another study's section: leave a comment in `discussion/`, do not edit it;
+  - need a paper the library lacks: add it to `wanted-papers.md`.
+- At the end of the session, tell the user which notes you changed.
 
 ## Usage
 Run from the repo root (outputs and `config.toml` are relative paths): `uv run midas <task> [<task> ...]`
@@ -70,11 +89,18 @@ se = Search(folder="data/20260708", filename=None, date=None, year=None, julday=
 se.find(ch) -> path (must exist);  se.path(ch) -> path (may not exist);  se.multi_find(ch, n) -> paths of ch … ch+n-1;  se.date
 st = load_mini(paths, time=None, pad=0.0)            # obspy Stream; time = (t, ±s) | (t0, t1), skips records outside
 pa, (first, last) = transfer(st, spacing=4.0, start=0.0)  # Patch dims (depth, time); trims st in place
+data, gap = to_array(st, time=None)                   # (channel, sample), 0 and gap=True where there is no data; window ends included
 Water(pa).process(taper=0.01, frequency=(1, 20)).cut((t, s)).pa   # demean, detrend, taper, bandpass
 Fall(pa | [pa, ...]).set_plot(figsize=(24, 6), title=, scale=0.95 | (lo, hi), yname="depth").waterfall_save(filename=)  # also .gif()
+section(ax, data, t, depth, limit=5)                   # data (channel, sample); t any even numbers, e.g. seconds after an event
 Folk(pa | [...]).set_plot(v_lines={"label": v}).fk_save(filename=)  # .info = list, one dict per panel: `v_ap`, `peak_f`, `peak_k`
 Wiggle([...]).set_plot(every=4, gain=, per_trace=, color=, t0=).wiggle_save(filename=)
 Finger(st).process().set_time_range(t, d=10).focus_save()           # single-channel traces (obspy)
+x = bridge(data, sample, before=2, after=2)            # new array; samples sample-before … sample+after replaced
+delay = depth_delay(depth, slowness)                    # s/m; up-going, seconds after the deepest channel; -delay = down-going
+aligned = align(data, delay, fs, wrap=False);  semblance(aligned, window) -> 0..1 per sample;  aligned.mean(0) = beam
+clear(times, spans, before, after) -> bool per time;  blank(data, spans, fs, t0=0) -> copy, 0 inside the spans; spans = [(start, end), ...] s
+kagan(frame(m1), frame(m2)) -> degrees;  m = moment_tensor(strike, dip, rake);  p, sv, sh = radiation(m, azimuth, takeoff)
 up, down = separate_updown(pa, v_min=None, v_max=None, v_taper=10000, taper=0.2)
 CC(a, [b, ...]).calculate().pick(dt=None) -> [{"correlation", "lags"[, "lag_seconds"]}]
 fold_legs(down, up, offset=0);  leg_shift(down, up, max_shift=10) -> (best, shifts, cc)

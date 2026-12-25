@@ -7,6 +7,7 @@ import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import numpy as np
 from dascore import Patch
+from matplotlib.image import AxesImage
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from PIL import Image
 from tqdm import tqdm
@@ -58,6 +59,36 @@ def single_waterfall(
     ax.set_title(title)
 
     return ax
+
+
+def section(
+    ax: plt.Axes,
+    data: np.ndarray,
+    t: np.ndarray,
+    depth: np.ndarray,
+    *,
+    limit: float,
+    cmap: str = "seismic",
+    interpolation: str = "nearest",
+) -> AxesImage:
+    """
+    Draw a plain array (channel, sample) as a depth-time section on an existing panel; for figures made of many panels.
+
+    ``t`` can be any evenly spaced numbers, e.g. seconds after an event; ``depth`` may increase or decrease along the
+    array, the deepest channel is always at the bottom. Colours run from ``-limit`` to ``limit``. No labels, title or
+    colour bar: add them to ``ax``, or use the returned image for ``fig.colorbar``. For a Patch with UTC times use `Fall`.
+    """
+    data, t, depth = np.asarray(data), np.asarray(t, dtype=float), np.asarray(depth, dtype=float)
+    if data.shape != (len(depth), len(t)):
+        raise ValueError(f"data must be (depth, time) = {(len(depth), len(t))}, got {data.shape}")
+    for name, x in (("t", t), ("depth", depth)):
+        step = np.diff(x)
+        if len(x) < 2 or step[0] == 0 or not np.allclose(step, step.mean(), rtol=0.01, atol=0):
+            raise ValueError(f"{name} must be evenly spaced")
+    extent = (t[0], t[-1], depth[-1], depth[0])
+    im = ax.imshow(data, aspect="auto", cmap=cmap, vmin=-limit, vmax=limit, extent=extent, interpolation=interpolation)
+    ax.set_ylim(depth.max(), depth.min())
+    return im
 
 
 class Fall:

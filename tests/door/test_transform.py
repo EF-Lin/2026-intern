@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from obspy import Stream, Trace, UTCDateTime
 
-from midas.door.transform import transfer
+from midas.door.transform import to_array, transfer
 
 T0 = UTCDateTime(2026, 7, 8, 0, 0, 0)
 
@@ -54,3 +54,58 @@ def test_transfer_time_axis(delta: float) -> None:
     assert abs(got_last_ns - true_last_ns) <= 0.5 * (n - 1) + 1e-6
     if delta in (0.01, 0.001):
         assert got_last_ns == round(true_last_ns)
+
+
+def piece(sta: str, first: int, values) -> Trace:
+    """Trace of channel `sta` whose first sample is `first` samples after T0."""
+    tr = Trace(data=np.asarray(values, dtype=np.int32))
+    tr.stats.station = sta
+    tr.stats.delta = 0.01
+    tr.stats.starttime = T0 + first * 0.01
+    return tr
+
+
+def test_to_array_gap_late_start_early_end() -> None:
+    st = Stream([
+        piece("00011", 0, [1, 2, 3]), piece("00011", 5, [6, 7, 8]),  # gap in the middle
+        piece("00010", 2, [3, 4, 5, 6, 7, 8]),  # starts late, and is listed second
+        piece("00013", 0, [1, 2, 3, 4]),  # stops early
+    ])
+    data, gap = to_array(st)
+    np.testing.assert_array_equal(data, [[1, 2, 3, 0, 0, 6, 7, 8], [0, 0, 3, 4, 5, 6, 7, 8], [1, 2, 3, 4, 0, 0, 0, 0]])
+    np.testing.assert_array_equal(gap, data == 0)
+    assert data.dtype == np.int32
+    assert [len(tr.data) for tr in st] == [3, 3, 6, 4]  # the Stream is not changed
+
+
+def test_to_array_window() -> None:
+    st = Stream([piece("00010", 0, np.arange(1, 101)), piece("00011", 200, [9])])
+    data, gap = to_array(st, (T0 + 0.5, 0.02))
+    np.testing.assert_array_equal(data, [[49, 50, 51, 52, 53], [0] * 5])
+    np.testing.assert_array_equal(gap.all(axis=1), [False, True])  # a channel without data in the window keeps its row
+    data, gap = to_array(st, (T0 - 0.02, T0 + 0.02))  # window starts before the data
+    np.testing.assert_array_equal(data[0], [0, 0, 1, 2, 3])
+    np.testing.assert_array_equal(gap[0], [True, True, False, False, False])
+
+
+def test_to_array_merged_stream_and_real_zero() -> None:
+    st = Stream([piece("00010", 0, [0, 5]), piece("00010", 3, [7])]).merge()
+    data, gap = to_array(st)
+    np.testing.assert_array_equal(data, [[0, 5, 0, 7]])
+    np.testing.assert_array_equal(gap, [[False, False, True, False]])  # a recorded 0 is not a gap
+
+
+def test_to_array_same_as_transfer_without_gaps() -> None:
+    st = make_stream(lengths=(100, 100, 100))
+    data, gap = to_array(st)
+    np.testing.assert_array_equal(data, transfer(st)[0].data)
+    assert not gap.any()
+
+
+def test_to_array_errors() -> None:
+    with pytest.raises(ValueError, match="empty"):
+        to_array(Stream())
+    with pytest.raises(ValueError, match="sampling"):
+        to_array(Stream([*make_stream(), *make_stream(delta=0.02)]))
+    with pytest.raises(ValueError, match="window"):
+        to_array(make_stream(), (T0 + 1, T0))

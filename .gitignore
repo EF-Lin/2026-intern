@@ -10,6 +10,9 @@ __pycache__/
 t.py
 jp.py
 
+# reports and logs (local only)
+research/
+
 # data
 *.h5
 *.pth

@@ -1,7 +1,7 @@
 from .finger import Finger
 from .folks import Folk
 from .hist import plot_hist
-from .waterfall import Fall
+from .waterfall import Fall, section
 from .wiggle import Wiggle
 
 __all__ = [
@@ -9,5 +9,6 @@ __all__ = [
     "Folk",
     "Fall",
     "plot_hist",
+    "section",
     "Wiggle",
 ]

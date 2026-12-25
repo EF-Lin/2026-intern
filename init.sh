@@ -43,6 +43,15 @@ for f in plans/*.md; do
   case "$st" in done|abandoned) ;; *) echo " - $f (${st:-no status})" ;; esac
 done
 
+echo "== research (local only)"
+main="$(git worktree list --porcelain | head -1 | cut -c10-)"  # research/ exists only in the main folder
+if [ -f "$main/research/index.py" ]; then
+  echo "$main/research"
+  uv run python "$main/research/index.py" --check || fail=1
+else
+  echo "no research/ folder in $main"
+fi
+
 echo "== git"
 git status --short
 git log --oneline -5
