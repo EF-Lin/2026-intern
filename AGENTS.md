@@ -50,7 +50,7 @@ Gitignored, local-only:
 - `asset/` station metadata at the top level: `MiDAS metadata-20260210.csv` (channel ↔ fiber section / depth, see below), `MiDAS metadata - CHT.csv` (surface cable route CHT000–CHT010: lat/lon, cumulative distance, OTDR loss, splice dates), `MiDAS fiber cable.kmz` (cable route for Google Earth).
 - `asset/<YYYYMMDD>/` per-event-day tables, e.g. `asset/20260708/`: `ups.csv` (f-k event list), `78.csv` / `7.8.xlsx` (event times), `peaks_20260708.txt`, `picks.csv`, `data.csv`.
 - `research/` one folder per research question (`YYYY-MM-DD-<topic>/`: `plan.md`, `report.md`, `criteria.md`, `scripts/`, `results/`, `figures/`, `checks/`, `reviews/`), plus `logs/`, `midas-info/`, `cache/`; start at `research/README.md`. `midas/` is the reusable library, `research/` only tests, plots and calls it: use a `midas/` function when one exists. New reports and logs go there with a TOML block on top, named by the rules in that README, never elsewhere in the repo and never `git add -f`; then run `uv run python research/index.py` (updates the overview, checks metadata, links and frozen files). It has its own local git without a remote (text and code only, commits need the user's OK). Back it up before new research starts.
-- `image/` (figures + `data.csv`), `picks/`, `*.pth`, `t.py`.
+- `image/` (figures + `data.csv`), `picks/`, `*.pth`.
 - `asset/fiber_geometry.csv` (fiber route + channel anchors for the web viewer, built from the KMZ; hand-editable).
 - `web/data/<day>/` (site data, ~86 MB for 0708) and `web/cache/<day>/` (export cache, ~250 MB).
 Outputs go to `image/` (figures) and `picks/` (PhaseNet) relative to the working directory, and `config.toml` is read from there too, so run `midas` from the repo root.
